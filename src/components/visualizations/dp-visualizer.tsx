@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { buildTableFillSteps } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
 import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
@@ -23,6 +24,21 @@ export function DpVisualizer({ config }: { config: DpVisualizerConfig }) {
   );
   const stepper = useStepper(steps.length);
   const step = steps[stepper.index];
+  const filledCount = step.filled.flat().filter(Boolean).length;
+  const totalCells = step.filled.flat().length;
+  const variables = [
+    simulationVariable(
+      "current cell",
+      step.highlight ? `row ${step.highlight[0]}, col ${step.highlight[1]}` : null
+    ),
+    simulationVariable(
+      "cell value",
+      step.highlight
+        ? config.finalTable[step.highlight[0]]?.[step.highlight[1]]
+        : null
+    ),
+    simulationVariable("filled", `${filledCount} of ${totalCells}`),
+  ];
 
   return (
     <div>
@@ -75,7 +91,7 @@ export function DpVisualizer({ config }: { config: DpVisualizerConfig }) {
           { swatchClass: "bg-success-soft", label: "Already filled" },
         ]}
       />
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }

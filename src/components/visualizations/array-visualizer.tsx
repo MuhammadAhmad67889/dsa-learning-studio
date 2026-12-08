@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   buildBinarySearchSteps,
   buildBubbleSortSteps,
@@ -8,6 +8,8 @@ import {
   buildSlidingWindowSteps,
   buildTwoPointerSteps,
 } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
+import { ArrayInput } from "./array-input";
 import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
@@ -24,16 +26,18 @@ export interface ArrayVisualizerConfig {
 }
 
 export function ArrayVisualizer({ config }: { config: ArrayVisualizerConfig }) {
+  const [values, setValues] = useState(config.initialValues);
+  const sortedInput = config.mode === "binary-search" || config.mode === "two-pointers";
   const steps = useMemo(() => {
     switch (config.mode) {
       case "binary-search":
-        return buildBinarySearchSteps(config.initialValues, config.target ?? 0);
+        return buildBinarySearchSteps(values, config.target ?? 0);
       case "two-pointers":
-        return buildTwoPointerSteps(config.initialValues, config.target ?? 0);
+        return buildTwoPointerSteps(values, config.target ?? 0);
       case "sliding-window":
-        return buildSlidingWindowSteps(config.initialValues, config.windowSize ?? 3);
+        return buildSlidingWindowSteps(values, config.windowSize ?? 3);
       case "bubble":
-        return buildBubbleSortSteps(config.initialValues).map((step) => ({
+        return buildBubbleSortSteps(values).map((step) => ({
           values: step.values,
           highlight: step.compare,
           pointers: [],
@@ -41,14 +45,33 @@ export function ArrayVisualizer({ config }: { config: ArrayVisualizerConfig }) {
         }));
       case "search":
       default:
-        return buildLinearSearchSteps(config.initialValues, config.target ?? 0);
+        return buildLinearSearchSteps(values, config.target ?? 0);
     }
-  }, [config]);
-  const stepper = useStepper(steps.length);
+  }, [config, values]);
+  const stepper = useStepper(steps.length, `${config.mode}:${values.join(",")}`);
   const step = steps[stepper.index];
+
+  const variables = [
+    ...step.pointers.map((pointer) =>
+      simulationVariable(pointer.label, pointer.index)
+    ),
+    simulationVariable("active", step.highlight),
+    ...(config.target !== undefined
+      ? [simulationVariable("target", config.target)]
+      : []),
+    ...(config.windowSize !== undefined
+      ? [simulationVariable("window size", config.windowSize)]
+      : []),
+  ];
 
   return (
     <div>
+      <ArrayInput
+        values={values}
+        onApply={setValues}
+        sorted={sortedInput}
+        minCount={config.mode === "sliding-window" ? (config.windowSize ?? 3) : config.mode === "two-pointers" ? 2 : 1}
+      />
       <div className="flex flex-wrap gap-1.5" role="img" aria-label={`Array: ${step.values.join(", ")}`}>
         {step.values.map((value, index) => {
           const highlighted = step.highlight.includes(index);
@@ -81,7 +104,7 @@ export function ArrayVisualizer({ config }: { config: ArrayVisualizerConfig }) {
         ]}
       />
       <p className="mt-1 text-xs text-muted">Numbers under the boxes are array indices, starting at 0.</p>
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }

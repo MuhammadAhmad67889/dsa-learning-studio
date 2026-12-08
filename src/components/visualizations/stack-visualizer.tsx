@@ -5,6 +5,7 @@ import {
   buildMonotonicStackSteps,
   buildStackDemoSteps,
 } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
 import { StepControls, useStepper } from "./step-controls";
 
 /**
@@ -27,6 +28,19 @@ export function StackVisualizer({ config }: { config: StackVisualizerConfig }) {
   const stepper = useStepper(steps.length);
   const step = steps[stepper.index];
   const shown = [...step.items].reverse();
+  const variables = [
+    simulationVariable("top", step.items[step.items.length - 1] ?? null),
+    simulationVariable("size", step.items.length),
+    simulationVariable("stack, top first", shown),
+    ...(config.mode === "monotonic"
+      ? [
+          simulationVariable(
+            "answers found",
+            step.result.filter((value) => value !== null).length
+          ),
+        ]
+      : []),
+  ];
 
   return (
     <div>
@@ -78,7 +92,7 @@ export function StackVisualizer({ config }: { config: StackVisualizerConfig }) {
           </div>
         ) : null}
       </div>
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }

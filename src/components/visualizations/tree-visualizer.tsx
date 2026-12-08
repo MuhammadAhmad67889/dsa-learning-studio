@@ -6,6 +6,7 @@ import {
   buildTreeTraversalSteps,
   type TreeNode,
 } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
 import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
@@ -65,8 +66,14 @@ export function TreeVisualizer({ config }: { config: TreeVisualizerConfig }) {
     () => buildTreeTraversalSteps(root, traversal),
     [root, traversal]
   );
-  const stepper = useStepper(steps.length);
+  const stepper = useStepper(steps.length, traversal);
   const step = steps[stepper.index];
+  const variables = [
+    simulationVariable("traversal", traversal),
+    simulationVariable("current", step.current),
+    simulationVariable("visited", step.visitOrder),
+    simulationVariable("visited count", step.visitOrder.length),
+  ];
 
   const width = Math.max(320, placed.length * 72);
   const maxDepth = placed.reduce((max, node) => Math.max(max, node.depth), 0);
@@ -83,7 +90,6 @@ export function TreeVisualizer({ config }: { config: TreeVisualizerConfig }) {
             type="button"
             onClick={() => {
               setTraversal(option.id);
-              stepper.reset();
             }}
             aria-pressed={traversal === option.id}
             className={`min-h-11 rounded-control border px-3 py-1.5 text-sm font-medium ${traversal === option.id
@@ -161,7 +167,7 @@ export function TreeVisualizer({ config }: { config: TreeVisualizerConfig }) {
           { swatchClass: "bg-surface", label: "Not visited yet" },
         ]}
       />
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }

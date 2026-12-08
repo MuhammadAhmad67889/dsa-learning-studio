@@ -6,6 +6,7 @@ import {
   buildDfsSteps,
   type AdjacencyList,
 } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
 import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
@@ -48,6 +49,12 @@ export function GraphVisualizer({ config }: { config: GraphVisualizerConfig }) {
   );
   const stepper = useStepper(steps.length);
   const step = steps[stepper.index];
+  const variables = [
+    simulationVariable("mode", config.mode.toUpperCase()),
+    simulationVariable("current", step.current),
+    simulationVariable("visited", step.visited),
+    simulationVariable("frontier", step.frontier),
+  ];
 
   const width = 420;
   const height = 300;
@@ -117,7 +124,7 @@ export function GraphVisualizer({ config }: { config: GraphVisualizerConfig }) {
           { swatchClass: "bg-accent-soft", label: "Waiting in frontier" },
         ]}
       />
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }

@@ -1,75 +1,68 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProgressBar } from "@/components/ui";
+import {
+  PLAYBACK_SPEEDS,
+  advancePlayback,
+  createPlaybackState,
+  delayForSpeed,
+  executionLog,
+  isPlaybackComplete,
+  isPlaybackSpeed,
+  movePlayback,
+  seekPlayback,
+  setPlaybackSpeed,
+  togglePlayback,
+  type PlaybackSpeed,
+  type SimulationVariable,
+} from "@/lib/simulation";
 
-/**
- * Shared step-through controls for every visualizer. The hook owns the
- * current step index, play/pause, and speed; the controls render the
- * buttons. Playing advances one step per tick until the last step,
- * and the timer is always cleaned up, so leaving the lesson stops it.
- */
-
-export function useStepper(totalSteps: number, initialSpeedMs = 900) {
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [speedMs, setSpeedMs] = useState(initialSpeedMs);
-
-  const safeTotal = Math.max(1, totalSteps);
-  const current = Math.min(index, safeTotal - 1);
+export function useStepper(totalSteps: number, resetKey = "") {
+  const [state, setState] = useState(() => createPlaybackState(totalSteps));
+  const resetId = `${resetKey}:${totalSteps}`;
+  const [lastResetId, setLastResetId] = useState(resetId);
+  if (lastResetId !== resetId) {
+    setLastResetId(resetId);
+    setState((current) => createPlaybackState(totalSteps, current.speed));
+  }
+  const total = Math.max(1, totalSteps);
+  const index = Math.min(state.index, total - 1);
+  const currentState = { ...state, index, total };
 
   useEffect(() => {
-    if (!playing) {
-      return;
-    }
-    if (current >= safeTotal - 1) {
+    if (!state.playing || index >= total - 1) {
       return;
     }
     const timer = setTimeout(() => {
-      const nextIndex = Math.min(current + 1, safeTotal - 1);
-      setIndex(nextIndex);
-      // Stop on the last step, inside the timer callback rather than
-      // the effect body, so playback ends cleanly.
-      if (nextIndex >= safeTotal - 1) {
-        setPlaying(false);
-      }
-    }, speedMs);
+      setState((current) =>
+        advancePlayback({ ...current, index, total })
+      );
+    }, delayForSpeed(state.speed));
     return () => clearTimeout(timer);
-  }, [playing, current, safeTotal, speedMs]);
-
-  function goTo(step: number): void {
-    setPlaying(false);
-    setIndex(Math.max(0, Math.min(step, safeTotal - 1)));
-  }
+  }, [state.playing, state.speed, index, total]);
 
   return {
-    index: current,
-    total: safeTotal,
-    playing,
-    speedMs,
-    next: () => goTo(current + 1),
-    prev: () => goTo(current - 1),
-    reset: () => goTo(0),
-    togglePlay: () => {
-      if (current >= safeTotal - 1) {
-        setIndex(0);
-      }
-      setPlaying((wasPlaying) => !wasPlaying);
-    },
-    setSpeedMs,
+    index,
+    total,
+    playing: state.playing,
+    speed: state.speed,
+    speedMs: delayForSpeed(state.speed),
+    complete: isPlaybackComplete(currentState),
+    next: () => setState((current) => movePlayback({ ...current, index, total }, 1)),
+    prev: () => setState((current) => movePlayback({ ...current, index, total }, -1)),
+    reset: () => setState((current) => seekPlayback({ ...current, total }, 0)),
+    goTo: (step: number) =>
+      setState((current) => seekPlayback({ ...current, total }, step)),
+    togglePlay: () =>
+      setState((current) => togglePlayback({ ...current, index, total })),
+    setSpeed: (speed: PlaybackSpeed) =>
+      setState((current) => setPlaybackSpeed(current, speed)),
   };
 }
 
 export type Stepper = ReturnType<typeof useStepper>;
 
-const SPEEDS = [
-  { label: "Slow", ms: 1400 },
-  { label: "Normal", ms: 900 },
-  { label: "Fast", ms: 450 },
-];
-
-/** Small color legend so highlight meaning never relies on color
- * alone or on guessing. */
 export function VizLegend({
   items,
 }: {
@@ -96,13 +89,29 @@ const CONTROL_BUTTON =
 export function StepControls({
   stepper,
   label,
+  labels,
+  variables,
 }: {
   stepper: Stepper;
   label: string;
+  labels?: readonly string[];
+  variables?: readonly SimulationVariable[];
 }) {
+  const logRef = useRef<HTMLOListElement>(null);
+  const log = executionLog(labels ?? [label], stepper.index);
+
+  useEffect(() => {
+    const list = logRef.current;
+    if (list) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [stepper.index]);
+
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    // Arrow keys step through the visualization when focus is inside
-    // the control group, without hijacking keys anywhere else.
+    const target = event.target as HTMLElement;
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) {
+      return;
+    }
     if (event.key === "ArrowRight") {
       event.preventDefault();
       stepper.next();
@@ -122,18 +131,55 @@ export function StepControls({
         className="min-h-12 rounded-control bg-surface-muted px-4 py-3"
       >
         <p className="text-xs font-semibold tracking-wide text-muted uppercase">
-          Step {stepper.index + 1} of {stepper.total} — what is happening
+          Step {stepper.index + 1} of {stepper.total}
+          {stepper.complete ? " — done" : " — what is happening"}
         </p>
         <p className="mt-1 text-sm leading-6 text-foreground">{label}</p>
       </div>
+
+      {variables && variables.length > 0 ? (
+        <div className="mt-3 rounded-control border border-border p-3">
+          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
+            Variables
+          </h3>
+          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+            {variables.map((variable) => (
+              <div key={variable.name} className="min-w-0">
+                <dt className="font-mono text-xs text-muted">{variable.name}</dt>
+                <dd className="truncate font-medium" title={variable.value}>
+                  {variable.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+
       <ProgressBar
         value={stepper.index + 1}
         max={stepper.total}
         label={`Visualization progress: step ${stepper.index + 1} of ${stepper.total}`}
         className="mt-3"
       />
+      <label className="mt-2 flex items-center gap-3 text-sm text-muted">
+        <span>Seek</span>
+        <input
+          type="range"
+          min={0}
+          max={stepper.total - 1}
+          step={1}
+          value={stepper.index}
+          onChange={(event) => stepper.goTo(Number(event.target.value))}
+          aria-label={`Seek to step, currently step ${stepper.index + 1} of ${stepper.total}`}
+          className="min-h-11 flex-1 accent-[var(--accent)]"
+        />
+        <span>
+          {stepper.index + 1}/{stepper.total}
+        </span>
+      </label>
+
       <div
-        className="mt-3 flex flex-wrap items-center gap-2"
+        className="mt-1 flex flex-wrap items-center gap-2"
         role="group"
         aria-label="Visualization controls. Use the left and right arrow keys to step."
         onKeyDown={handleKeyDown}
@@ -150,19 +196,17 @@ export function StepControls({
         <button
           type="button"
           onClick={stepper.togglePlay}
-          aria-label={
-            stepper.playing ? "Pause visualization" : "Play visualization"
-          }
+          aria-label={stepper.playing ? "Pause visualization" : "Play visualization"}
           aria-pressed={stepper.playing}
           className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:bg-accent-hover"
         >
           <span aria-hidden="true">{stepper.playing ? "❚❚" : "▶"}</span>
-          {stepper.playing ? "Pause" : "Play"}
+          {stepper.playing ? "Pause" : stepper.complete ? "Play again" : "Play"}
         </button>
         <button
           type="button"
           onClick={stepper.next}
-          disabled={stepper.index === stepper.total - 1}
+          disabled={stepper.complete}
           aria-label="Next step"
           className={CONTROL_BUTTON}
         >
@@ -179,23 +223,48 @@ export function StepControls({
         <label className="ml-1 flex min-h-11 items-center gap-2 text-sm text-muted">
           Speed
           <select
-            value={stepper.speedMs}
-            onChange={(event) =>
-              stepper.setSpeedMs(Number(event.target.value))
-            }
+            value={stepper.speed}
+            onChange={(event) => {
+              const speed = Number(event.target.value);
+              if (isPlaybackSpeed(speed)) {
+                stepper.setSpeed(speed);
+              }
+            }}
             aria-label="Playback speed"
             className="min-h-11 rounded-control border border-border-strong bg-surface px-2 py-2 text-sm text-foreground"
           >
-            {SPEEDS.map((speed) => (
-              <option key={speed.ms} value={speed.ms}>
-                {speed.label}
+            {PLAYBACK_SPEEDS.map((speed) => (
+              <option key={speed} value={speed}>
+                {speed}×
               </option>
             ))}
           </select>
         </label>
-        <span className="ml-auto text-sm text-muted" aria-hidden="true">
-          Step {stepper.index + 1} of {stepper.total}
-        </span>
+      </div>
+
+      <div className="mt-3 rounded-control border border-border p-3">
+        <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
+          Execution log
+        </h3>
+        <ol
+          ref={logRef}
+          className="mt-2 max-h-40 space-y-1 overflow-y-auto text-sm"
+          aria-label="Steps taken so far"
+        >
+          {log.map((entry) => (
+            <li
+              key={entry.step}
+              aria-current={entry.current ? "step" : undefined}
+              className={
+                entry.current
+                  ? "rounded bg-surface-muted px-2 py-1 font-medium"
+                  : "px-2 py-1 text-muted"
+              }
+            >
+              {entry.step}. {entry.label}
+            </li>
+          ))}
+        </ol>
       </div>
     </div>
   );

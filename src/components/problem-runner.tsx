@@ -3,6 +3,18 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api-client";
+import {
+  DEFAULT_EDITOR_SETTINGS,
+  EDITOR_FONT_SIZES,
+  applyAutoClose,
+  applyEnterIndent,
+  applyIndent,
+  applyOutdent,
+  codeFileName,
+  normalizeEditorSettings,
+  type EditorSettings,
+} from "@/lib/editor";
+import { CopyButton } from "@/components/copy-button";
 import type { ProblemDetail } from "@/lib/problems";
 import {
   Alert,
@@ -112,6 +124,9 @@ export function ProblemRunner({
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
   const [splitPercent, setSplitPercent] = useState(42);
+  const [editorSettings, setEditorSettings] = useState<EditorSettings>(
+    DEFAULT_EDITOR_SETTINGS
+  );
 
   const gutterRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
@@ -151,6 +166,36 @@ export function ProblemRunner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn]);
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      await Promise.resolve();
+      if (cancelled) {
+        return;
+      }
+      try {
+        const saved = window.localStorage.getItem("dsa-editor-settings");
+        if (saved) {
+          setEditorSettings(normalizeEditorSettings(JSON.parse(saved)));
+        }
+      } catch {
+        // Keep the defaults if saved settings cannot be read.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function updateEditorSettings(next: EditorSettings) {
+    setEditorSettings(next);
+    try {
+      window.localStorage.setItem("dsa-editor-settings", JSON.stringify(next));
+    } catch {
+      // Settings still apply for this visit.
+    }
+  }
+
   // Restore a saved draft for this problem, if one exists in this
   // browser. Drafts never leave the device.
   useEffect(() => {
@@ -183,17 +228,45 @@ export function ProblemRunner({
     };
   }, [problem.slug]);
 
-  function updateCode(next: string) {
-    setCodeByLanguage((current) => ({ ...current, [language]: next }));
+  function updateCode(next: string, forLanguage = language) {
+    setCodeByLanguage((current) => ({ ...current, [forLanguage]: next }));
     try {
-      if (next === starters[language]) {
-        window.localStorage.removeItem(draftKey(problem.slug, language));
+      if (next === starters[forLanguage]) {
+        window.localStorage.removeItem(draftKey(problem.slug, forLanguage));
       } else {
-        window.localStorage.setItem(draftKey(problem.slug, language), next);
+        window.localStorage.setItem(draftKey(problem.slug, forLanguage), next);
       }
     } catch {
       // A failed draft save must never block editing.
     }
+  }
+
+  function clearResults() {
+    setRunResult(null);
+    setSubmitResult(null);
+    setMessage(null);
+  }
+
+  function downloadCode() {
+    const url = URL.createObjectURL(
+      new Blob([code], { type: "text/plain;charset=utf-8" })
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = codeFileName(problem.slug, language);
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function restoreSubmission(submission: SubmissionView) {
+    if (submission.language !== "javascript" && submission.language !== "python") {
+      setMessage("That submission uses a language this editor does not support.");
+      return;
+    }
+    setLanguage(submission.language);
+    updateCode(submission.code, submission.language);
+    clearResults();
+    setMessage("Submission restored into the editor.");
   }
 
   function handleResetCode() {
@@ -224,35 +297,47 @@ export function ProblemRunner({
       }
       return;
     }
-    if (event.key !== "Tab") {
-      return;
-    }
-    // Tab indents; Shift+Tab outdents. Focus stays in the editor,
-    // which is what a code editor is expected to do.
-    event.preventDefault();
     const start = editor.selectionStart;
     const end = editor.selectionEnd;
-    if (!event.shiftKey) {
-      const next = code.slice(0, start) + "  " + code.slice(end);
-      updateCode(next);
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const edit = applyEnterIndent(code, start, end);
+      updateCode(edit.code);
       requestAnimationFrame(() => {
-        editor.selectionStart = start + 2;
-        editor.selectionEnd = start + 2;
+        editor.selectionStart = edit.selectionStart;
+        editor.selectionEnd = edit.selectionEnd;
       });
       return;
     }
-    const lineStart = code.lastIndexOf("\n", start - 1) + 1;
-    const line = code.slice(lineStart, end);
-    const outdented = line.replace(/^ {1,2}/, "");
-    const removed = line.length - outdented.length;
-    if (removed === 0) {
+
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1) {
+      const edit = applyAutoClose(code, start, end, event.key);
+      if (edit) {
+        event.preventDefault();
+        updateCode(edit.code);
+        requestAnimationFrame(() => {
+          editor.selectionStart = edit.selectionStart;
+          editor.selectionEnd = edit.selectionEnd;
+        });
+        return;
+      }
+    }
+
+    if (event.key !== "Tab") {
       return;
     }
-    const next = code.slice(0, lineStart) + outdented + code.slice(end);
-    updateCode(next);
+    event.preventDefault();
+    const edit = event.shiftKey
+      ? applyOutdent(code, start, end)
+      : applyIndent(code, start, end);
+    if (!edit) {
+      return;
+    }
+    updateCode(edit.code);
     requestAnimationFrame(() => {
-      editor.selectionStart = Math.max(lineStart, start - removed);
-      editor.selectionEnd = Math.max(lineStart, end - removed);
+      editor.selectionStart = edit.selectionStart;
+      editor.selectionEnd = edit.selectionEnd;
     });
   }
 
@@ -444,6 +529,40 @@ export function ProblemRunner({
                 <option value="python">Python</option>
               </select>
               {edited ? <Badge tone="accent">Edited — draft saved in this browser</Badge> : <Badge>Starter code</Badge>}
+              <label className="ml-auto flex min-h-11 items-center gap-2 text-sm text-muted">
+                Font size
+                <select
+                  value={editorSettings.fontSize}
+                  onChange={(event) =>
+                    updateEditorSettings({
+                      ...editorSettings,
+                      fontSize: Number(event.target.value),
+                    })
+                  }
+                  aria-label="Editor font size"
+                  className="min-h-11 rounded-control border border-border-strong bg-surface px-2 py-2 text-sm text-foreground"
+                >
+                  {EDITOR_FONT_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      {size}px
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
+                <input
+                  type="checkbox"
+                  checked={editorSettings.wordWrap}
+                  onChange={(event) =>
+                    updateEditorSettings({
+                      ...editorSettings,
+                      wordWrap: event.target.checked,
+                    })
+                  }
+                  className="h-5 w-5 accent-[var(--accent)]"
+                />
+                Wrap lines
+              </label>
             </div>
             <p className="mt-2 text-sm text-muted">
               {language === "python"
@@ -454,10 +573,15 @@ export function ProblemRunner({
             </p>
 
             <div className="mt-3 flex overflow-hidden rounded-control border border-border-strong">
+              {!editorSettings.wordWrap ? (
               <div
                 ref={gutterRef}
                 aria-hidden="true"
-                className="w-12 shrink-0 overflow-hidden bg-surface-muted py-3 text-right font-mono text-sm leading-6 text-faint select-none"
+                className="w-12 shrink-0 overflow-hidden bg-surface-muted py-3 text-right font-mono text-faint select-none"
+                style={{
+                  fontSize: editorSettings.fontSize,
+                  lineHeight: `${editorSettings.fontSize * 1.5}px`,
+                }}
               >
                 {Array.from({ length: lineCount }, (_, index) => (
                   <div key={index + 1} className="pr-3">
@@ -465,6 +589,7 @@ export function ProblemRunner({
                   </div>
                 ))}
               </div>
+              ) : null}
               <textarea
                 ref={editorRef}
                 value={code}
@@ -474,7 +599,12 @@ export function ProblemRunner({
                 spellCheck={false}
                 rows={16}
                 aria-label={`Your ${language} code`}
-                className="w-full resize-y overflow-auto bg-surface px-3 py-3 font-mono text-sm leading-6 whitespace-pre text-foreground outline-none"
+                wrap={editorSettings.wordWrap ? "soft" : "off"}
+                style={{
+                  fontSize: editorSettings.fontSize,
+                  lineHeight: `${editorSettings.fontSize * 1.5}px`,
+                }}
+                className={`w-full resize-y overflow-auto bg-surface px-3 py-3 font-mono text-foreground outline-none ${editorSettings.wordWrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`}
               />
             </div>
 
@@ -502,6 +632,22 @@ export function ProblemRunner({
                 className={buttonClasses("ghost")}
               >
                 Reset code
+              </button>
+              <CopyButton text={code} label="code" />
+              <button
+                type="button"
+                onClick={downloadCode}
+                className={buttonClasses("ghost")}
+              >
+                Download code
+              </button>
+              <button
+                type="button"
+                onClick={clearResults}
+                disabled={!latest && !message}
+                className={buttonClasses("ghost")}
+              >
+                Clear results
               </button>
             </div>
 
@@ -624,6 +770,13 @@ export function ProblemRunner({
                         </span>
                         <button
                           type="button"
+                          onClick={() => restoreSubmission(submission)}
+                          className="ml-auto min-h-11 rounded-control px-2 font-medium hover:bg-surface-muted"
+                        >
+                          Restore code
+                        </button>
+                        <button
+                          type="button"
                           onClick={() =>
                             setExpandedCode(
                               expandedCode === submission.id
@@ -632,7 +785,7 @@ export function ProblemRunner({
                             )
                           }
                           aria-expanded={expandedCode === submission.id}
-                          className="ml-auto min-h-11 rounded-control px-2 font-medium hover:bg-surface-muted"
+                          className="min-h-11 rounded-control px-2 font-medium hover:bg-surface-muted"
                         >
                           {expandedCode === submission.id
                             ? "Hide code"

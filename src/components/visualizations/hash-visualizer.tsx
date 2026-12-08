@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { buildHashSteps } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
 import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
@@ -22,6 +23,18 @@ export function HashVisualizer({ config }: { config: HashVisualizerConfig }) {
   );
   const stepper = useStepper(steps.length);
   const step = steps[stepper.index];
+  const variables = [
+    simulationVariable("key", step.currentKey),
+    simulationVariable("bucket", step.bucketIndex),
+    simulationVariable(
+      "bucket contents",
+      step.bucketIndex === null ? null : step.buckets[step.bucketIndex]
+    ),
+    simulationVariable(
+      "inserted",
+      step.buckets.reduce((count, bucket) => count + bucket.length, 0)
+    ),
+  ];
 
   return (
     <div>
@@ -65,7 +78,7 @@ export function HashVisualizer({ config }: { config: HashVisualizerConfig }) {
           { swatchClass: "bg-warning", label: "Key being inserted" },
         ]}
       />
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { buildQueueDemoSteps } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
 import { StepControls, useStepper } from "./step-controls";
 
 /**
@@ -20,6 +21,12 @@ export function QueueVisualizer({ config }: { config: QueueVisualizerConfig }) {
   );
   const stepper = useStepper(steps.length);
   const step = steps[stepper.index];
+  const variables = [
+    simulationVariable("front", step.items[0] ?? null),
+    simulationVariable("rear", step.items[step.items.length - 1] ?? null),
+    simulationVariable("size", step.items.length),
+    simulationVariable("queue", step.items),
+  ];
 
   return (
     <div>
@@ -48,7 +55,7 @@ export function QueueVisualizer({ config }: { config: QueueVisualizerConfig }) {
           ))
         )}
       </div>
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }

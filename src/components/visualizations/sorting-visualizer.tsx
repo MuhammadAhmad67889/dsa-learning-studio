@@ -8,6 +8,8 @@ import {
   buildQuickSortSteps,
   buildSelectionSortSteps,
 } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
+import { ArrayInput } from "./array-input";
 import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
@@ -33,24 +35,36 @@ const ALGORITHMS: { id: Algorithm; label: string }[] = [
 
 export function SortingVisualizer({ config }: { config: SortingVisualizerConfig }) {
   const [algorithm, setAlgorithm] = useState<Algorithm>(config.algorithm);
+  const [values, setValues] = useState(config.initialValues);
   const steps = useMemo(() => {
     switch (algorithm) {
       case "insertion":
-        return buildInsertionSortSteps(config.initialValues);
+        return buildInsertionSortSteps(values);
       case "selection":
-        return buildSelectionSortSteps(config.initialValues);
+        return buildSelectionSortSteps(values);
       case "quick":
-        return buildQuickSortSteps(config.initialValues);
+        return buildQuickSortSteps(values);
       case "merge":
-        return buildMergeSortSteps(config.initialValues);
+        return buildMergeSortSteps(values);
       case "bubble":
       default:
-        return buildBubbleSortSteps(config.initialValues);
+        return buildBubbleSortSteps(values);
     }
-  }, [algorithm, config]);
-  const stepper = useStepper(steps.length);
+  }, [algorithm, values]);
+  const stepper = useStepper(steps.length, `${algorithm}:${values.join(",")}`);
   const step = steps[stepper.index];
   const max = Math.max(...step.values, 1);
+
+  const variables = [
+    simulationVariable("algorithm", algorithm),
+    simulationVariable("compare", step.compare),
+    simulationVariable(
+      "compared values",
+      step.compare.map((index) => step.values[index])
+    ),
+    simulationVariable("swapped", step.swapped),
+    simulationVariable("sorted count", step.values.length - step.sortedFrom),
+  ];
 
   return (
     <div>
@@ -61,7 +75,6 @@ export function SortingVisualizer({ config }: { config: SortingVisualizerConfig 
             type="button"
             onClick={() => {
               setAlgorithm(option.id);
-              stepper.reset();
             }}
             aria-pressed={algorithm === option.id}
             className={`min-h-11 rounded-control border px-3 py-1.5 text-sm font-medium ${algorithm === option.id
@@ -73,6 +86,7 @@ export function SortingVisualizer({ config }: { config: SortingVisualizerConfig 
           </button>
         ))}
       </div>
+      <ArrayInput values={values} onApply={setValues} minCount={2} minValue={1} label="Numbers to sort" />
       <div className="flex h-40 items-end gap-1.5 rounded-control border border-border p-3 " role="img" aria-label={`Bars: ${step.values.join(", ")}`}>
         {step.values.map((value, index) => {
           const compared = step.compare.includes(index);
@@ -108,7 +122,7 @@ export function SortingVisualizer({ config }: { config: SortingVisualizerConfig 
           { swatchClass: "bg-border-strong", label: "Not sorted yet" },
         ]}
       />
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }

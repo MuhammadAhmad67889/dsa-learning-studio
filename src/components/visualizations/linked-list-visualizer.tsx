@@ -6,6 +6,7 @@ import {
   buildLinkedListReverseSteps,
   buildLinkedListTraversalSteps,
 } from "@/lib/visualization-steps";
+import { simulationVariable } from "@/lib/simulation";
 import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
@@ -88,6 +89,17 @@ export function LinkedListVisualizer({ config }: { config: LinkedListVisualizerC
   const stepper = useStepper(steps.length);
   const step = steps[stepper.index];
   const isCycle = config.mode === "cycle";
+  const variables = [
+    simulationVariable("mode", config.mode),
+    simulationVariable("current index", step.current >= 0 ? step.current : null),
+    simulationVariable(
+      "current value",
+      step.current >= 0 ? step.values[step.current] : null
+    ),
+    simulationVariable("highlighted", step.highlight),
+    simulationVariable("shown nodes", step.values.length),
+    simulationVariable("remaining nodes", step.extra.length),
+  ];
 
   return (
     <div>
@@ -109,7 +121,7 @@ export function LinkedListVisualizer({ config }: { config: LinkedListVisualizerC
           { swatchClass: "bg-info-soft", label: "Current node" },
         ]}
       />
-      <StepControls stepper={stepper} label={step.label} />
+      <StepControls stepper={stepper} label={step.label} labels={steps.map((item) => item.label)} variables={variables} />
     </div>
   );
 }
