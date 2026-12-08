@@ -1,0 +1,303 @@
+// DSA Learning Studio — data model (see ERD.md).
+// PostgreSQL via Neon. All scores, progress and achievements are computed
+// server-side only; nothing in these tables is ever trusted from the browser.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  GUEST
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum SubmissionStatus {
+  PENDING
+  RUNNING
+  ACCEPTED
+  WRONG_ANSWER
+  TIME_LIMIT_EXCEEDED
+  MEMORY_LIMIT_EXCEEDED
+  RUNTIME_ERROR
+  COMPILE_ERROR
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  role          Role     @default(STUDENT)
+  mfaSecret     String?
+  mfaEnabled    Boolean  @default(false)
+  emailVerified Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions              Session[]
+  passwordResetTokens   PasswordResetToken[]
+  emailVerificationCodes EmailVerificationCode[]
+  mfaRecoveryCodes      MfaRecoveryCode[]
+  auditEvents           AuditEvent[]
+  submissions           Submission[]
+  quizAttempts          QuizAttempt[]
+  progress              Progress[]
+  bookmarks             Bookmark[]
+  contentChanges        ContentChange[]
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  ip        String
+  userAgent String
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model EmailVerificationCode {
+  id        String    @id @default(cuid())
+  codeHash  String    @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  codeHash  String    @unique
+  userId    String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  userId     String?
+  type       String
+  outcome    String
+  resourceId String?
+  ip         String?
+  userAgent  String?
+  severity   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  // Keep the audit trail even if the user row is removed.
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([type])
+  @@index([severity])
+  @@index([createdAt])
+}
+
+model Module {
+  id          String @id @default(cuid())
+  slug        String @unique
+  title       String
+  description String
+  order       Int
+
+  lessons Lesson[]
+
+  @@index([order])
+}
+
+model Lesson {
+  id              String  @id @default(cuid())
+  slug            String  @unique
+  moduleId        String
+  title           String
+  description     String
+  order           Int
+  // Explanation steps + visualization config. Null until the lesson
+  // content is written (Phase 3); the lesson row itself is real.
+  content         Json?
+  durationMinutes Int
+
+  module    Module     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  problems  Problem[]
+  quiz      Quiz?
+  progress  Progress[]
+  bookmarks Bookmark[]
+
+  @@index([moduleId])
+  @@unique([moduleId, order])
+}
+
+model Problem {
+  id            String @id @default(cuid())
+  slug          String @unique
+  lessonId      String
+  title         String
+  description   String
+  difficulty    String
+  starterCode   String
+  language      String
+  timeLimitMs   Int
+  memoryLimitMb Int
+
+  lesson      Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  testCases   TestCase[]
+  submissions Submission[]
+
+  @@index([lessonId])
+  @@index([difficulty])
+}
+
+model TestCase {
+  id             String  @id @default(cuid())
+  problemId      String
+  input          String
+  expectedOutput String
+  isHidden       Boolean @default(false)
+  order          Int
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@index([problemId, order])
+}
+
+model Submission {
+  id         String           @id @default(cuid())
+  userId     String
+  problemId  String
+  code       String
+  language   String
+  status     SubmissionStatus @default(PENDING)
+  output     String?
+  error      String?
+  runtimeMs  Int?
+  createdAt  DateTime         @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([problemId])
+  @@index([createdAt])
+}
+
+model Quiz {
+  id       String @id @default(cuid())
+  lessonId String @unique
+
+  lesson    Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+}
+
+model QuizQuestion {
+  id           String @id @default(cuid())
+  quizId       String
+  question     String
+  options      Json
+  correctIndex Int
+  explanation  String
+  order        Int
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, order])
+}
+
+model QuizAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  quizId         String
+  answers        Json
+  score          Int
+  totalQuestions Int
+  completedAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([quizId])
+  @@index([completedAt])
+}
+
+model Progress {
+  id          String   @id @default(cuid())
+  userId      String
+  lessonId    String
+  completedAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+}
+
+model ContentChange {
+  id         String   @id @default(cuid())
+  userId     String
+  entityType String
+  entityId   String
+  action     String
+  changes    Json
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
