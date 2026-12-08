@@ -6,7 +6,7 @@ import {
   buildTreeTraversalSteps,
   type TreeNode,
 } from "@/lib/visualization-steps";
-import { StepControls, useStepper } from "./step-controls";
+import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
  * Tree visualizer: the tree drawn as SVG circles and edges, laid out
@@ -86,17 +86,16 @@ export function TreeVisualizer({ config }: { config: TreeVisualizerConfig }) {
               stepper.reset();
             }}
             aria-pressed={traversal === option.id}
-            className={`rounded-md border px-3 py-1.5 text-sm font-medium ${
-              traversal === option.id
-                ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                : "border-zinc-300 dark:border-zinc-700"
-            }`}
+            className={`min-h-11 rounded-control border px-3 py-1.5 text-sm font-medium ${traversal === option.id
+                ? "border-accent bg-accent text-accent-foreground"
+                : "border-border-strong"
+              }`}
           >
             {option.label}
           </button>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
+      <div className="overflow-x-auto rounded-control border border-border">
         <svg width={width} height={height} role="img" aria-label={`Binary tree, ${traversal} traversal`}>
           {placed.map((node) =>
             node.parent ? (
@@ -107,7 +106,7 @@ export function TreeVisualizer({ config }: { config: TreeVisualizerConfig }) {
                 x2={nodeX(node)}
                 y2={nodeY(node)}
                 stroke="currentColor"
-                className="text-zinc-300 dark:text-zinc-700"
+                className="text-border-strong"
                 strokeWidth={2}
               />
             ) : null
@@ -123,12 +122,18 @@ export function TreeVisualizer({ config }: { config: TreeVisualizerConfig }) {
                   r={20}
                   fill={
                     isCurrent
-                      ? "#f59e0b"
+                      ? "var(--warning-soft)"
                       : visited
-                        ? "#a7f3d0"
-                        : "#ffffff"
+                        ? "var(--success-soft)"
+                        : "var(--surface)"
                   }
-                  stroke={isCurrent ? "#b45309" : visited ? "#059669" : "#a1a1aa"}
+                  stroke={
+                    isCurrent
+                      ? "var(--warning)"
+                      : visited
+                        ? "var(--success)"
+                        : "var(--border-strong)"
+                  }
                   strokeWidth={2}
                 />
                 <text
@@ -137,7 +142,7 @@ export function TreeVisualizer({ config }: { config: TreeVisualizerConfig }) {
                   textAnchor="middle"
                   fontSize={14}
                   fontWeight={700}
-                  fill="#18181b"
+                  fill="var(--foreground)"
                 >
                   {node.value}
                 </text>
@@ -146,9 +151,16 @@ export function TreeVisualizer({ config }: { config: TreeVisualizerConfig }) {
           })}
         </svg>
       </div>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="mt-2 text-sm text-muted">
         Visit order: {step.visitOrder.length > 0 ? step.visitOrder.join(" → ") : "none yet"}
       </p>
+      <VizLegend
+        items={[
+          { swatchClass: "bg-warning-soft", label: "Current node" },
+          { swatchClass: "bg-success-soft", label: "Visited" },
+          { swatchClass: "bg-surface", label: "Not visited yet" },
+        ]}
+      />
       <StepControls stepper={stepper} label={step.label} />
     </div>
   );

@@ -23,15 +23,15 @@ export default async function AchievementsPage() {
 
   if (!found) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <main className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-md px-4 py-14">
+        <div className="rounded-card border border-border bg-surface p-6 text-center shadow-card">
           <h1 className="text-2xl font-bold tracking-tight">Achievements</h1>
-          <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+          <p className="mt-2 text-sm leading-6 text-muted">
             Sign in to see the achievements you have earned.
           </p>
           <p className="mt-6 flex justify-center gap-4 text-sm">
             <Link
-              className="rounded-md bg-zinc-900 px-4 py-2 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+              className="inline-flex min-h-11 items-center rounded-control bg-accent px-4 py-2 font-medium text-accent-foreground hover:bg-accent-hover"
               href="/login"
             >
               Sign in
@@ -40,30 +40,18 @@ export default async function AchievementsPage() {
               Browse lessons
             </Link>
           </p>
-        </main>
-      </div>
+        </div>
+      </main>
     );
   }
 
   const result = await getUserAchievements(achievementsDb, found.user.id);
 
   return (
-    <div className="min-h-screen bg-zinc-50 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <main className="mx-auto w-full max-w-3xl px-6 py-12">
-        <nav className="flex items-center gap-4 text-sm">
-          <Link className="underline underline-offset-2" href="/">
-            Home
-          </Link>
-          <Link className="underline underline-offset-2" href="/dashboard">
-            Dashboard
-          </Link>
-          <Link className="underline underline-offset-2" href="/lessons">
-            All lessons
-          </Link>
-        </nav>
-        <header className="mt-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+        <header>
           <h1 className="text-3xl font-bold tracking-tight">Achievements</h1>
-          <p className="mt-2 text-zinc-600 dark:text-zinc-400">
+          <p className="mt-2 text-muted">
             You have earned {result.earnedCount} of {result.totalCount}{" "}
             achievements. They are worked out from your real lessons,
             quizzes and solved problems — never claimed by hand.
@@ -73,11 +61,10 @@ export default async function AchievementsPage() {
           {result.achievements.map((achievement) => (
             <li
               key={achievement.id}
-              className={`rounded-lg border p-5 ${
-                achievement.earned
-                  ? "border-emerald-500 bg-emerald-50 dark:border-emerald-600 dark:bg-emerald-950"
-                  : "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-              }`}
+              className={`rounded-card border p-5 ${achievement.earned
+                  ? "border-success bg-success-soft"
+                  : "border-border bg-surface"
+                }`}
             >
               <p className="flex items-center gap-2 font-semibold">
                 <span aria-hidden="true">
@@ -85,23 +72,22 @@ export default async function AchievementsPage() {
                 </span>
                 {achievement.title}
               </p>
-              <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+              <p className="mt-1 text-sm leading-6 text-muted">
                 {achievement.description}
               </p>
               {achievement.earned && achievement.earnedAt ? (
-                <p className="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                <p className="mt-3 text-sm font-medium text-success">
                   Earned on{" "}
                   {new Date(achievement.earnedAt).toLocaleDateString()}
                 </p>
               ) : (
-                <p className="mt-3 text-sm text-zinc-500">
+                <p className="mt-3 text-sm text-muted">
                   {achievement.progressText}
                 </p>
               )}
             </li>
           ))}
         </ul>
-      </main>
-    </div>
+    </main>
   );
 }

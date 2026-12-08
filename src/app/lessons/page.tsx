@@ -1,6 +1,18 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
-import { listLessonsWithProgress } from "@/lib/lessons";
+import { CurriculumExplorer } from "@/components/curriculum-explorer";
+import {
+  Alert,
+  ButtonLink,
+  PageContainer,
+  PageHeader,
+  ProgressBar,
+} from "@/components/ui";
+import { findContinueTarget } from "@/lib/curriculum-view";
+import { lessonDifficultyMap, staticModules } from "@/lib/curriculum-static";
+import {
+  listLessonsWithProgress,
+  type ModuleSummaryWithProgress,
+} from "@/lib/lessons";
 import { getSessionFromCookie, SESSION_COOKIE_NAME } from "@/lib/session";
 import { lessonsDb, sessionDb } from "@/lib/session-store";
 
@@ -9,20 +21,34 @@ import { lessonsDb, sessionDb } from "@/lib/session-store";
 // instead of prerendering (same pattern as the admin page).
 export const instant = false;
 
+export const metadata = { title: "Learn" };
+
 /**
- * /lessons — the course outline as a working list. Signed-in readers
- * see a progress bar per module, a checkmark on completed lessons, and
- * a bookmark mark on saved ones. Guests see the same list, unflagged.
+ * /lessons — the curriculum. Signed-in readers see real progress and
+ * state filters; guests see the same outline. If the database cannot
+ * be reached, the static curriculum is shown with a clear notice and
+ * no progress flags.
  */
 export default async function LessonsPage() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value ?? null;
   const cookieHeader = token ? `${SESSION_COOKIE_NAME}=${token}` : null;
-  const found = await getSessionFromCookie(sessionDb, cookieHeader);
-  const modules = await listLessonsWithProgress(
-    lessonsDb,
-    found ? found.user.id : null
-  );
+
+  let modules: ModuleSummaryWithProgress[];
+  let signedIn = false;
+  let databaseDown = false;
+  try {
+    const found = await getSessionFromCookie(sessionDb, cookieHeader);
+    signedIn = found !== null;
+    modules = await listLessonsWithProgress(
+      lessonsDb,
+      found ? found.user.id : null
+    );
+  } catch {
+    databaseDown = true;
+    modules = staticModules();
+  }
+
   const totalLessons = modules.reduce(
     (total, courseModule) => total + courseModule.totalCount,
     0
@@ -31,109 +57,68 @@ export default async function LessonsPage() {
     (total, courseModule) => total + courseModule.completedCount,
     0
   );
+  const continueTarget = signedIn ? findContinueTarget(modules) : null;
 
   return (
-    <div className="min-h-screen bg-zinc-50 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <main className="mx-auto w-full max-w-3xl px-6 py-12">
-        <nav className="flex items-center gap-4 text-sm">
-          <Link className="underline underline-offset-2" href="/">
-            Home
-          </Link>
-          <Link className="underline underline-offset-2" href="/dashboard">
-            Dashboard
-          </Link>
-          {!found ? (
-            <Link className="ml-auto underline underline-offset-2" href="/login">
-              Sign in
-            </Link>
-          ) : null}
-        </nav>
-        <header className="mt-8">
-          <h1 className="text-3xl font-bold tracking-tight">Lessons</h1>
-          <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-            {modules.length} modules · {totalLessons} lessons.{" "}
-            {found
-              ? `You have completed ${completedLessons} of ${totalLessons}.`
-              : "Sign in to track your progress and save bookmarks."}
-          </p>
-        </header>
-
-        <div className="mt-8 space-y-8">
-          {modules.map((courseModule) => (
-            <section
-              key={courseModule.slug}
-              className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-              <div className="flex items-baseline justify-between gap-4">
-                <h2 className="text-lg font-semibold">
-                  Module {courseModule.order}: {courseModule.title}
-                </h2>
-                <span className="text-sm text-zinc-500">
-                  {courseModule.completedCount}/{courseModule.totalCount} done
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                {courseModule.description}
-              </p>
-              {found ? (
-                <div
-                  className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
-                  role="progressbar"
-                  aria-valuenow={courseModule.completedCount}
-                  aria-valuemax={courseModule.totalCount}
-                  aria-label={`${courseModule.title} progress`}
+    <PageContainer>
+      <PageHeader
+        eyebrow="Curriculum"
+        title="Learn data structures and algorithms"
+        description={`${modules.length} modules · ${totalLessons} lessons. Each lesson explains one idea, shows it in a step-through visualization, then gives you one coding problem and one short quiz.`}
+      >
+        {signedIn ? (
+          <div className="mt-5 max-w-md">
+            <p className="text-sm text-muted">
+              You have completed {completedLessons} of {totalLessons} lessons
+              ({totalLessons === 0 ? 0 : Math.round((completedLessons / totalLessons) * 100)}%).
+            </p>
+            <ProgressBar
+              value={completedLessons}
+              max={totalLessons}
+              label="Overall course progress"
+              className="mt-2"
+            />
+            {continueTarget ? (
+              <p className="mt-4">
+                <ButtonLink
+                  href={`/lessons/${continueTarget.moduleSlug}/${continueTarget.lessonSlug}`}
                 >
-                  <div
-                    className="h-full bg-emerald-500"
-                    style={{
-                      width: `${
-                        courseModule.totalCount === 0
-                          ? 0
-                          : (courseModule.completedCount /
-                              courseModule.totalCount) *
-                            100
-                      }%`,
-                    }}
-                  />
-                </div>
-              ) : null}
-              <ul className="mt-4 space-y-2">
-                {courseModule.lessons.map((lesson) => (
-                  <li
-                    key={lesson.slug}
-                    className="flex items-center gap-2 text-sm"
-                  >
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs ${
-                        lesson.completed
-                          ? "border-emerald-500 bg-emerald-500 text-white"
-                          : "border-zinc-300 text-transparent dark:border-zinc-700"
-                      }`}
-                      aria-label={lesson.completed ? "Completed" : "Not completed"}
-                    >
-                      ✓
-                    </span>
-                    <Link
-                      className="font-medium underline-offset-2 hover:underline"
-                      href={`/lessons/${courseModule.slug}/${lesson.slug}`}
-                    >
-                      {lesson.title}
-                    </Link>
-                    {lesson.bookmarked ? (
-                      <span className="text-amber-600 dark:text-amber-400" title="Bookmarked">
-                        ★
-                      </span>
-                    ) : null}
-                    <span className="ml-auto shrink-0 text-zinc-500">
-                      {lesson.durationMinutes} min
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+                  Continue: {continueTarget.lessonTitle} →
+                </ButtonLink>
+              </p>
+            ) : (
+              <p className="mt-4 text-sm font-medium text-success">
+                ✓ You have completed every lesson.
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="mt-5 flex flex-wrap gap-3">
+            <ButtonLink href="/register">Create account to track progress</ButtonLink>
+            <ButtonLink href="/login" variant="secondary">
+              Sign in
+            </ButtonLink>
+          </p>
+        )}
+      </PageHeader>
+
+      {databaseDown ? (
+        <div className="mt-6">
+          <Alert tone="warning" title="Live progress is unavailable">
+            The database cannot be reached right now, so the curriculum is
+            shown from the static outline. Lesson reading still works;
+            progress and bookmarks will return when the database is back.
+          </Alert>
         </div>
-      </main>
-    </div>
+      ) : null}
+
+      <div className="mt-8">
+        <CurriculumExplorer
+          modules={modules}
+          signedIn={signedIn}
+          difficultyByLesson={lessonDifficultyMap()}
+        />
+      </div>
+    </PageContainer>
   );
 }

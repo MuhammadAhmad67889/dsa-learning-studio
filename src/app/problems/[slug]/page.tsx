@@ -1,10 +1,12 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { getProblemBySlug } from "@/lib/problems";
+import { staticProblemDetail } from "@/lib/curriculum-static";
+import { getProblemBySlug, type ProblemDetail } from "@/lib/problems";
 import { NotFoundError } from "@/lib/lessons";
 import { getSessionFromCookie, SESSION_COOKIE_NAME } from "@/lib/session";
 import { problemsDb, sessionDb } from "@/lib/session-store";
 import { ProblemRunner } from "@/components/problem-runner";
+import { Alert, PageContainer } from "@/components/ui";
 
 // Reading cookies() below makes this page render per request; `instant
 // = false` tells Next.js this route blocks on that per-request check
@@ -14,7 +16,9 @@ export const instant = false;
 /**
  * /problems/[slug] — the coding workspace for one problem. The problem
  * statement is public to read; running or submitting code needs a
- * signed-in account, and the API answers a guest with a 401.
+ * signed-in account, and the API answers a guest with a 401. If the
+ * database is down, the statement is served from the static
+ * curriculum and running code will report the failure honestly.
  */
 export default async function ProblemPage({
   params,
@@ -22,25 +26,44 @@ export default async function ProblemPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  let problem;
+
+  let problem: ProblemDetail | null = null;
+  let signedIn = false;
+  let databaseDown = false;
   try {
     problem = await getProblemBySlug(problemsDb, slug);
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value ?? null;
+    const cookieHeader = token ? `${SESSION_COOKIE_NAME}=${token}` : null;
+    const found = await getSessionFromCookie(sessionDb, cookieHeader);
+    signedIn = found !== null;
   } catch (error) {
     if (error instanceof NotFoundError) {
       notFound();
     }
-    throw error;
+    databaseDown = true;
+    problem = staticProblemDetail(slug);
+    if (!problem) {
+      notFound();
+    }
   }
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value ?? null;
-  const cookieHeader = token ? `${SESSION_COOKIE_NAME}=${token}` : null;
-  const found = await getSessionFromCookie(sessionDb, cookieHeader);
+
+  if (!problem) {
+    notFound();
+  }
 
   return (
-    <div className="min-h-screen bg-zinc-50 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <main className="mx-auto w-full max-w-3xl px-6 py-12">
-        <ProblemRunner problem={problem} signedIn={found !== null} />
-      </main>
-    </div>
+    <PageContainer wide>
+      {databaseDown ? (
+        <div className="mb-6">
+          <Alert tone="warning" title="Live services are unavailable">
+            The database cannot be reached right now, so this problem is
+            shown from the static curriculum. Reading and editing work;
+            running and submitting code will fail until it returns.
+          </Alert>
+        </div>
+      ) : null}
+      <ProblemRunner problem={problem} signedIn={signedIn} />
+    </PageContainer>
   );
 }

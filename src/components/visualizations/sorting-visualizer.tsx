@@ -8,7 +8,7 @@ import {
   buildQuickSortSteps,
   buildSelectionSortSteps,
 } from "@/lib/visualization-steps";
-import { StepControls, useStepper } from "./step-controls";
+import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
  * Sorting visualizer: bars whose heights are the values. The two
@@ -64,38 +64,50 @@ export function SortingVisualizer({ config }: { config: SortingVisualizerConfig 
               stepper.reset();
             }}
             aria-pressed={algorithm === option.id}
-            className={`rounded-md border px-3 py-1.5 text-sm font-medium ${
-              algorithm === option.id
-                ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                : "border-zinc-300 dark:border-zinc-700"
-            }`}
+            className={`min-h-11 rounded-control border px-3 py-1.5 text-sm font-medium ${algorithm === option.id
+                ? "border-accent bg-accent text-accent-foreground"
+                : "border-border-strong"
+              }`}
           >
             {option.label}
           </button>
         ))}
       </div>
-      <div className="flex h-40 items-end gap-1.5 rounded-md border border-zinc-200 p-3 dark:border-zinc-800" role="img" aria-label={`Bars: ${step.values.join(", ")}`}>
+      <div className="flex h-40 items-end gap-1.5 rounded-control border border-border p-3 " role="img" aria-label={`Bars: ${step.values.join(", ")}`}>
         {step.values.map((value, index) => {
           const compared = step.compare.includes(index);
+          const swapped = compared && step.swapped;
           const sorted = index >= step.sortedFrom;
           return (
             <div key={index} className="flex flex-1 flex-col items-center justify-end gap-1 self-stretch">
-              <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">{value}</span>
+              <span className="text-xs font-semibold text-muted">
+                {swapped ? "⇄ " : ""}
+                {value}
+              </span>
               <div
-                className={`w-full rounded-t-sm ${
-                  compared
-                    ? "bg-amber-500"
-                    : sorted
-                      ? "bg-emerald-500"
-                      : "bg-zinc-400 dark:bg-zinc-500"
-                }`}
+                className={`w-full rounded-t-sm ${swapped
+                    ? "bg-accent"
+                    : compared
+                      ? "bg-warning"
+                      : sorted
+                        ? "bg-success"
+                        : "bg-border-strong"
+                  }`}
                 style={{ height: `${(value / max) * 75}%` }}
               />
-              <span className="text-[10px] text-zinc-500">{index}</span>
+              <span className="text-[10px] text-muted">{index}</span>
             </div>
           );
         })}
       </div>
+      <VizLegend
+        items={[
+          { swatchClass: "bg-warning", label: "Being compared" },
+          { swatchClass: "bg-accent", label: "Just swapped (⇄)" },
+          { swatchClass: "bg-success", label: "Sorted" },
+          { swatchClass: "bg-border-strong", label: "Not sorted yet" },
+        ]}
+      />
       <StepControls stepper={stepper} label={step.label} />
     </div>
   );

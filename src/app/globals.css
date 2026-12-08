@@ -1,26 +1,172 @@
 @import "tailwindcss";
 
+/* Dark styles follow the theme the reader picked (data-theme on <html>,
+   set before first paint in the root layout), not only the OS setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Design tokens. One accent (indigo), neutral surfaces, and semantic
+ * colors for success, warning, danger, and information. Components use
+ * these names (bg-surface, text-muted, border-border, ...) instead of
+ * hard-coding palette classes per page.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #f7f7f8;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-muted: #f0f0f2;
+  --foreground: #18181b;
+  --muted: #52525b;
+  --faint: #63636b;
+  --border: #e4e4e7;
+  --border-strong: #c9c9cf;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-foreground: #ffffff;
+  --accent-soft: #eef2ff;
+  --accent-soft-foreground: #3730a3;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-soft-foreground: #065f46;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-soft-foreground: #92400e;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-soft-foreground: #991b1b;
+  --info: #0369a1;
+  --info-soft: #f0f9ff;
+  --info-soft-foreground: #075985;
+  --code-background: #111827;
+  --code-foreground: #f3f4f6;
+  --ring: #4f46e5;
+  --shadow-card: 0 1px 2px rgb(24 24 27 / 0.05);
+  --shadow-raised: 0 8px 24px rgb(24 24 27 / 0.1);
+  --radius-card: 0.875rem;
+  --radius-control: 0.625rem;
+  --motion-fast: 120ms;
+  --motion-normal: 200ms;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0a0a0c;
+  --surface: #131316;
+  --surface-raised: #1a1a1e;
+  --surface-muted: #1e1e22;
+  --foreground: #f4f4f5;
+  --muted: #b6b6be;
+  --faint: #a8a8b2;
+  --border: #26262c;
+  --border-strong: #3f3f46;
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-foreground: #111827;
+  --accent-soft: #23233d;
+  --accent-soft-foreground: #c7d2fe;
+  --success: #34d399;
+  --success-soft: #0b2e25;
+  --success-soft-foreground: #6ee7b7;
+  --warning: #fbbf24;
+  --warning-soft: #33240a;
+  --warning-soft-foreground: #fcd34d;
+  --danger: #f87171;
+  --danger-soft: #38151a;
+  --danger-soft-foreground: #fca5a5;
+  --info: #38bdf8;
+  --info-soft: #0c2a3d;
+  --info-soft-foreground: #7dd3fc;
+  --code-background: #0d1117;
+  --code-foreground: #e6edf3;
+  --ring: #a5b4fc;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.45);
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-muted: var(--surface-muted);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-foreground: var(--accent-soft-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-foreground: var(--danger-soft-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-soft-foreground: var(--info-soft-foreground);
+  --color-code-background: var(--code-background);
+  --color-code-foreground: var(--code-foreground);
+  --color-ring: var(--ring);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --radius-card: var(--radius-card);
+  --radius-control: var(--radius-control);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--accent-soft-foreground);
+}
+
+/* One visible focus style everywhere, so keyboard users can always
+   see where they are. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+a,
+button,
+select,
+input,
+textarea,
+summary {
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

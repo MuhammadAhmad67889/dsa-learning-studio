@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ProgressBar } from "@/components/ui";
 
 /**
  * Shared step-through controls for every visualizer. The hook owns the
  * current step index, play/pause, and speed; the controls render the
- * buttons. Playing advances one step per tick until the last step.
+ * buttons. Playing advances one step per tick until the last step,
+ * and the timer is always cleaned up, so leaving the lesson stops it.
  */
 
 export function useStepper(totalSteps: number, initialSpeedMs = 900) {
@@ -66,6 +68,31 @@ const SPEEDS = [
   { label: "Fast", ms: 450 },
 ];
 
+/** Small color legend so highlight meaning never relies on color
+ * alone or on guessing. */
+export function VizLegend({
+  items,
+}: {
+  items: { swatchClass: string; label: string }[];
+}) {
+  return (
+    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Legend">
+      {items.map((item) => (
+        <li key={item.label} className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className={`inline-block h-3 w-3 rounded-sm border border-border-strong ${item.swatchClass}`}
+          />
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const CONTROL_BUTTON =
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-foreground hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40";
+
 export function StepControls({
   stepper,
   label,
@@ -73,50 +100,91 @@ export function StepControls({
   stepper: Stepper;
   label: string;
 }) {
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    // Arrow keys step through the visualization when focus is inside
+    // the control group, without hijacking keys anywhere else.
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      stepper.next();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      stepper.prev();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      stepper.reset();
+    }
+  }
+
   return (
     <div className="mt-4">
-      <p className="min-h-10 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-        {label}
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div
+        aria-live="polite"
+        className="min-h-12 rounded-control bg-surface-muted px-4 py-3"
+      >
+        <p className="text-xs font-semibold tracking-wide text-muted uppercase">
+          Step {stepper.index + 1} of {stepper.total} — what is happening
+        </p>
+        <p className="mt-1 text-sm leading-6 text-foreground">{label}</p>
+      </div>
+      <ProgressBar
+        value={stepper.index + 1}
+        max={stepper.total}
+        label={`Visualization progress: step ${stepper.index + 1} of ${stepper.total}`}
+        className="mt-3"
+      />
+      <div
+        className="mt-3 flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Visualization controls. Use the left and right arrow keys to step."
+        onKeyDown={handleKeyDown}
+      >
         <button
           type="button"
           onClick={stepper.prev}
           disabled={stepper.index === 0}
-          className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium disabled:opacity-40 dark:border-zinc-700"
+          aria-label="Previous step"
+          className={CONTROL_BUTTON}
         >
-          ← Prev
+          <span aria-hidden="true">←</span> Previous
         </button>
         <button
           type="button"
           onClick={stepper.togglePlay}
-          className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+          aria-label={
+            stepper.playing ? "Pause visualization" : "Play visualization"
+          }
+          aria-pressed={stepper.playing}
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:bg-accent-hover"
         >
+          <span aria-hidden="true">{stepper.playing ? "❚❚" : "▶"}</span>
           {stepper.playing ? "Pause" : "Play"}
         </button>
         <button
           type="button"
           onClick={stepper.next}
           disabled={stepper.index === stepper.total - 1}
-          className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium disabled:opacity-40 dark:border-zinc-700"
+          aria-label="Next step"
+          className={CONTROL_BUTTON}
         >
-          Next →
+          Next <span aria-hidden="true">→</span>
         </button>
         <button
           type="button"
           onClick={stepper.reset}
-          className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium dark:border-zinc-700"
+          aria-label="Reset visualization to the first step"
+          className={CONTROL_BUTTON}
         >
           Reset
         </button>
-        <label className="ml-2 flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <label className="ml-1 flex min-h-11 items-center gap-2 text-sm text-muted">
           Speed
           <select
             value={stepper.speedMs}
             onChange={(event) =>
               stepper.setSpeedMs(Number(event.target.value))
             }
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            aria-label="Playback speed"
+            className="min-h-11 rounded-control border border-border-strong bg-surface px-2 py-2 text-sm text-foreground"
           >
             {SPEEDS.map((speed) => (
               <option key={speed.ms} value={speed.ms}>
@@ -125,7 +193,7 @@ export function StepControls({
             ))}
           </select>
         </label>
-        <span className="ml-auto text-sm text-zinc-500">
+        <span className="ml-auto text-sm text-muted" aria-hidden="true">
           Step {stepper.index + 1} of {stepper.total}
         </span>
       </div>

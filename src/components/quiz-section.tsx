@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Alert, ButtonLink, Card, ProgressBar, Skeleton, buttonClasses } from "@/components/ui";
 import { apiRequest } from "@/lib/api-client";
 
 /**
@@ -64,6 +65,7 @@ export function QuizSection({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(true);
+  const questionRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     // Load the quiz once, when the lesson page opens.
@@ -112,6 +114,14 @@ export function QuizSection({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    // Move focus to the new question so keyboard and screen-reader
+    // users land on it instead of staying on the Next button.
+    if (phase === "taking") {
+      questionRef.current?.focus();
+    }
+  }, [phase, questionIndex]);
 
   function chooseOption(optionIndex: number): void {
     setAnswers((current) =>
@@ -166,54 +176,45 @@ export function QuizSection({
 
   if (!signedIn) {
     return (
-      <section
-        aria-label="Quiz"
-        className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <h2 className="text-lg font-semibold">Check your understanding</h2>
-        <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+      <Card className="p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Check your understanding</h2>
+        <p className="mt-2 text-sm leading-6 text-muted">
           Sign in to take the quiz for this lesson and keep your score.
         </p>
         <p className="mt-4">
-          <a
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-            href="/login"
-          >
-            Sign in
-          </a>
+          <ButtonLink href="/login">Sign in</ButtonLink>
         </p>
-      </section>
+      </Card>
     );
   }
 
   if (phase === "loading") {
     return (
-      <section
-        aria-label="Quiz"
-        className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <h2 className="text-lg font-semibold">Check your understanding</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <Card className="p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Check your understanding</h2>
+        <p className="sr-only" role="status">
           Loading the quiz…
         </p>
-      </section>
+        <Skeleton className="mt-4 h-5 w-2/3" />
+        <Skeleton className="mt-3 h-11 w-full" />
+        <Skeleton className="mt-2 h-11 w-full" />
+      </Card>
     );
   }
 
   if (!quiz || quiz.questions.length === 0) {
     return (
-      <section
-        aria-label="Quiz"
-        className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <h2 className="text-lg font-semibold">Check your understanding</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <Card className="p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Check your understanding</h2>
+        <p className="mt-2 text-sm text-muted">
           This lesson has no quiz.
         </p>
         {message ? (
-          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">{message}</p>
+          <div className="mt-4">
+            <Alert tone="danger">{message}</Alert>
+          </div>
         ) : null}
-      </section>
+      </Card>
     );
   }
 
@@ -221,15 +222,12 @@ export function QuizSection({
 
   if (phase === "result" && result) {
     return (
-      <section
-        aria-label="Quiz result"
-        className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <h2 className="text-lg font-semibold">Your score</h2>
+      <Card className="p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Your score</h2>
         <p className="mt-2 text-2xl font-bold">
           {result.score} out of {result.total}
         </p>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mt-1 text-sm text-muted">
           {result.score === result.total
             ? "Perfect score — well done."
             : "Review the explanations below, then retake the quiz when you are ready."}
@@ -241,25 +239,25 @@ export function QuizSection({
             return (
               <li
                 key={question.id}
-                className="rounded-md border border-zinc-200 p-4 dark:border-zinc-700"
+                className="rounded-control border border-border p-4"
               >
                 <p className="font-medium">
                   <span
                     className={
-                      item.correct ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"
+                      item.correct ? "text-success" : "text-danger"
                     }
                   >
                     {item.correct ? "✓ Correct" : "✗ Wrong"}
                   </span>{" "}
                   — {question.question}
                 </p>
-                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="mt-2 text-sm text-muted">
                   Your answer:{" "}
                   {chosen !== null && chosen !== undefined
                     ? question.options[chosen]
                     : "No answer"}
                 </p>
-                <p className="mt-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                <p className="mt-2 text-sm leading-6 text-foreground">
                   {item.explanation}
                 </p>
               </li>
@@ -269,47 +267,46 @@ export function QuizSection({
         <button
           type="button"
           onClick={handleRetake}
-          className="mt-6 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+          className={buttonClasses("primary", "mt-6")}
         >
           Retake the quiz
         </button>
-      </section>
+      </Card>
     );
   }
 
   if (phase === "ready") {
     return (
-      <section
-        aria-label="Quiz"
-        className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <h2 className="text-lg font-semibold">Check your understanding</h2>
-        <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+      <Card className="p-5 sm:p-6">
+        <h2 className="text-xl font-semibold">Check your understanding</h2>
+        <p className="mt-2 text-sm leading-6 text-muted">
           {totalQuestions} questions about this lesson. Your answers are
           scored on the server, and you can retake the quiz as many times
           as you like.
         </p>
         {best ? (
-          <p className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+          <p className="mt-2 text-sm font-medium text-success">
             Your best score so far: {best.score} out of{" "}
             {best.totalQuestions}
           </p>
         ) : (
-          <p className="mt-2 text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-muted">
             You have not taken this quiz yet.
           </p>
         )}
         <button
           type="button"
           onClick={() => setPhase("taking")}
-          className="mt-4 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+          className={buttonClasses("primary", "mt-4")}
         >
           {best ? "Take the quiz again" : "Start the quiz"}
         </button>
         {message ? (
-          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">{message}</p>
+          <div className="mt-4">
+            <Alert tone="danger">{message}</Alert>
+          </div>
         ) : null}
-      </section>
+      </Card>
     );
   }
 
@@ -317,16 +314,25 @@ export function QuizSection({
   const answeredCount = answers.filter((answer) => answer !== null).length;
 
   return (
-    <section
-      aria-label="Quiz"
-      className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-    >
-      <h2 className="text-lg font-semibold">Check your understanding</h2>
-      <p className="mt-2 text-sm text-zinc-500">
+    <Card className="p-5 sm:p-6">
+      <h2 className="text-xl font-semibold">Check your understanding</h2>
+      <p className="mt-2 text-sm text-muted">
         Question {questionIndex + 1} of {totalQuestions} · {answeredCount} of{" "}
         {totalQuestions} answered
       </p>
-      <p className="mt-4 font-medium leading-7">{question.question}</p>
+      <ProgressBar
+        value={answeredCount}
+        max={totalQuestions}
+        label={`Quiz progress: ${answeredCount} of ${totalQuestions} answered`}
+        className="mt-3"
+      />
+      <p
+        ref={questionRef}
+        tabIndex={-1}
+        className="mt-5 text-base font-medium leading-7"
+      >
+        {question.question}
+      </p>
       <div className="mt-4 space-y-2" role="group" aria-label="Answer options">
         {question.options.map((option, optionIndex) => (
           <button
@@ -334,13 +340,21 @@ export function QuizSection({
             type="button"
             onClick={() => chooseOption(optionIndex)}
             aria-pressed={answers[questionIndex] === optionIndex}
-            className={`block w-full rounded-md border px-4 py-3 text-left text-sm ${
-              answers[questionIndex] === optionIndex
-                ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                : "border-zinc-300 hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500"
-            }`}
+            className={`flex min-h-11 w-full items-center gap-3 rounded-control border px-4 py-3 text-left text-sm ${answers[questionIndex] === optionIndex
+                ? "border-accent bg-accent-soft text-accent-soft-foreground"
+                : "border-border-strong hover:border-accent hover:bg-surface-muted"
+              }`}
           >
-            {option}
+            <span
+              aria-hidden="true"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current text-xs font-semibold"
+            >
+              {String.fromCharCode(65 + optionIndex)}
+            </span>
+            <span>{option}</span>
+            {answers[questionIndex] === optionIndex ? (
+              <span className="ml-auto text-xs font-semibold">Selected</span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -349,7 +363,7 @@ export function QuizSection({
           type="button"
           onClick={() => setQuestionIndex((index) => Math.max(0, index - 1))}
           disabled={questionIndex === 0}
-          className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium disabled:opacity-40 dark:border-zinc-700"
+          className={buttonClasses("secondary")}
         >
           ← Previous
         </button>
@@ -358,7 +372,7 @@ export function QuizSection({
             type="button"
             onClick={() => void handleSubmit()}
             disabled={busy}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+            className={buttonClasses("primary")}
           >
             {busy ? "Submitting…" : "Submit answers"}
           </button>
@@ -370,15 +384,17 @@ export function QuizSection({
                 Math.min(totalQuestions - 1, index + 1)
               )
             }
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium dark:border-zinc-700"
+            className={buttonClasses("secondary")}
           >
             Next →
           </button>
         )}
       </div>
       {message ? (
-        <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">{message}</p>
+        <div className="mt-4">
+          <Alert tone="danger">{message}</Alert>
+        </div>
       ) : null}
-    </section>
+    </Card>
   );
 }

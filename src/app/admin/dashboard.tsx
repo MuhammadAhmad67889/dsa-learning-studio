@@ -89,9 +89,9 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="rounded-card border border-border bg-surface p-6 ">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+      <p className="mt-1 text-sm leading-6 text-muted">
         {description}
       </p>
       <div className="mt-4">{children}</div>
@@ -100,7 +100,7 @@ function Section({
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="text-sm text-zinc-500 dark:text-zinc-400">{text}</p>;
+  return <p className="text-sm text-muted">{text}</p>;
 }
 
 function formatTime(value: string): string {
@@ -306,19 +306,19 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-50 px-6 py-16 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <p className="mx-auto max-w-5xl text-sm text-zinc-500">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+        <p className="text-sm text-muted" role="status">
           Loading the admin dashboard…
         </p>
-      </div>
+      </main>
     );
   }
 
   if (error || !overview) {
     return (
-      <div className="min-h-screen bg-zinc-50 px-6 py-16 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <main className="mx-auto max-w-5xl">
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+        <div>
+          <p role="alert" className="text-sm text-danger">
             {error ?? "Could not load the admin dashboard."}
           </p>
           <p className="mt-4 text-sm">
@@ -326,8 +326,8 @@ export default function AdminDashboard() {
               Back to DSA Learning Studio
             </Link>
           </p>
-        </main>
-      </div>
+        </div>
+      </main>
     );
   }
 
@@ -339,13 +339,12 @@ export default function AdminDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-zinc-50 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
         <header>
           <h1 className="text-3xl font-bold tracking-tight">
             Admin security dashboard
           </h1>
-          <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+          <p className="mt-2 text-sm leading-6 text-muted">
             Users, sessions, and security events for DSA Learning Studio.
             Every number below comes from the server.
           </p>
@@ -359,7 +358,7 @@ export default function AdminDashboard() {
         {notice ? (
           <p
             role="status"
-            className="rounded-md border border-zinc-200 bg-zinc-100 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+            className="rounded-control border border-border bg-surface-muted px-3 py-2 text-sm "
           >
             {notice}
           </p>
@@ -370,40 +369,40 @@ export default function AdminDashboard() {
           description="Accounts on the platform, counted by role."
         >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="rounded-control border border-border p-3 ">
               <p className="text-2xl font-bold">{overview.totalUsers}</p>
-              <p className="text-sm text-zinc-500">Total users</p>
+              <p className="text-sm text-muted">Total users</p>
             </div>
             {ROLES.map((role) => (
               <div
                 key={role}
-                className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800"
+                className="rounded-control border border-border p-3 "
               >
                 <p className="text-2xl font-bold">
                   {overview.usersByRole[role] ?? 0}
                 </p>
-                <p className="text-sm text-zinc-500">{role}</p>
+                <p className="text-sm text-muted">{role}</p>
               </div>
             ))}
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="rounded-control border border-border p-3 ">
               <p className="text-2xl font-bold">{overview.activeSessions}</p>
-              <p className="text-sm text-zinc-500">Active sessions</p>
+              <p className="text-sm text-muted">Active sessions</p>
             </div>
-            <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="rounded-control border border-border p-3 ">
               <p className="text-2xl font-bold">
                 {overview.failedLoginsLast24h}
               </p>
-              <p className="text-sm text-zinc-500">
+              <p className="text-sm text-muted">
                 Failed logins, last 24 hours
               </p>
             </div>
-            <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="rounded-control border border-border p-3 ">
               <p className="text-2xl font-bold">
                 {overview.securityAlertsLast24h}
               </p>
-              <p className="text-sm text-zinc-500">
+              <p className="text-sm text-muted">
                 Security alerts, last 24 hours
               </p>
             </div>
@@ -420,7 +419,7 @@ export default function AdminDashboard() {
               <select
                 value={userRole}
                 onChange={(event) => setUserRole(event.target.value)}
-                className="ml-2 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+                className="ml-2 rounded-control border border-border-strong bg-surface px-2 py-1 text-sm "
               >
                 <option value="">All roles</option>
                 {ROLES.map((role) => (
@@ -437,13 +436,13 @@ export default function AdminDashboard() {
                 value={userSearch}
                 onChange={(event) => setUserSearch(event.target.value)}
                 placeholder="name@example.com"
-                className="ml-2 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+                className="ml-2 rounded-control border border-border-strong bg-surface px-2 py-1 text-sm "
               />
             </label>
             <button
               type="button"
               onClick={() => void applyUserFilters()}
-              className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+              className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:bg-accent-hover"
             >
               Apply
             </button>
@@ -455,7 +454,7 @@ export default function AdminDashboard() {
           ) : (
             <table className="mt-4 w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-zinc-800">
+                <tr className="border-b border-border">
                   <th className="py-2 pr-2 font-medium">Email</th>
                   <th className="py-2 pr-2 font-medium">Role</th>
                   <th className="py-2 pr-2 font-medium">Joined</th>
@@ -466,7 +465,7 @@ export default function AdminDashboard() {
                 {users.map((user) => (
                   <tr
                     key={user.id}
-                    className="border-b border-zinc-100 dark:border-zinc-800"
+                    className="border-b border-border"
                   >
                     <td className="py-2 pr-2">{user.email}</td>
                     <td className="py-2 pr-2">{user.role}</td>
@@ -481,7 +480,7 @@ export default function AdminDashboard() {
                         onChange={(event) =>
                           void changeRole(user, event.target.value)
                         }
-                        className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+                        className="rounded-control border border-border-strong bg-surface px-2 py-1 text-sm "
                       >
                         {ROLES.map((role) => (
                           <option key={role} value={role}>
@@ -507,7 +506,7 @@ export default function AdminDashboard() {
                 setUserPage(next);
                 void loadUsers(next, userRole, userSearch);
               }}
-              className="rounded-md border border-zinc-300 px-2 py-1 disabled:opacity-50 dark:border-zinc-700"
+              className="rounded-control border border-border-strong px-2 py-1 disabled:opacity-50 "
             >
               Previous
             </button>
@@ -519,7 +518,7 @@ export default function AdminDashboard() {
                 setUserPage(next);
                 void loadUsers(next, userRole, userSearch);
               }}
-              className="rounded-md border border-zinc-300 px-2 py-1 disabled:opacity-50 dark:border-zinc-700"
+              className="rounded-control border border-border-strong px-2 py-1 disabled:opacity-50 "
             >
               Next
             </button>
@@ -535,7 +534,7 @@ export default function AdminDashboard() {
           ) : (
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-zinc-800">
+                <tr className="border-b border-border">
                   <th className="py-2 pr-2 font-medium">Account</th>
                   <th className="py-2 pr-2 font-medium">IP</th>
                   <th className="py-2 pr-2 font-medium">Browser</th>
@@ -547,7 +546,7 @@ export default function AdminDashboard() {
                 {sessions.map((session) => (
                   <tr
                     key={session.id}
-                    className="border-b border-zinc-100 dark:border-zinc-800"
+                    className="border-b border-border"
                   >
                     <td className="py-2 pr-2">
                       {session.email ?? session.userId}
@@ -564,7 +563,7 @@ export default function AdminDashboard() {
                         type="button"
                         disabled={busy}
                         onClick={() => void revokeSession(session)}
-                        className="rounded-md border border-red-300 px-2 py-1 text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
+                        className="rounded-control border border-danger px-2 py-1 text-danger hover:bg-danger-soft disabled:opacity-50"
                       >
                         Revoke
                       </button>
@@ -675,13 +674,13 @@ export default function AdminDashboard() {
             <dl className="space-y-2 text-sm">
               <div>
                 <dt className="font-medium">Database: {health.database.status}</dt>
-                <dd className="text-zinc-600 dark:text-zinc-400">
+                <dd className="text-muted">
                   {health.database.detail}
                 </dd>
               </div>
               <div>
                 <dt className="font-medium">Backups: {health.backups.status}</dt>
-                <dd className="text-zinc-600 dark:text-zinc-400">
+                <dd className="text-muted">
                   {health.backups.detail}
                 </dd>
               </div>
@@ -689,11 +688,11 @@ export default function AdminDashboard() {
                 <dt className="font-medium">
                   Code execution: {health.execution.status}
                 </dt>
-                <dd className="text-zinc-600 dark:text-zinc-400">
+                <dd className="text-muted">
                   {health.execution.detail}
                 </dd>
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted">
                 Checked at {formatTime(health.checkedAt)}
               </p>
             </dl>
@@ -713,7 +712,7 @@ export default function AdminDashboard() {
                 type="date"
                 value={auditFrom}
                 onChange={(event) => setAuditFrom(event.target.value)}
-                className="ml-2 rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-800"
+                className="ml-2 rounded-control border border-border-strong bg-surface px-2 py-1 "
               />
             </label>
             <label>
@@ -722,7 +721,7 @@ export default function AdminDashboard() {
                 type="date"
                 value={auditTo}
                 onChange={(event) => setAuditTo(event.target.value)}
-                className="ml-2 rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-800"
+                className="ml-2 rounded-control border border-border-strong bg-surface px-2 py-1 "
               />
             </label>
             <label>
@@ -730,7 +729,7 @@ export default function AdminDashboard() {
               <select
                 value={auditType}
                 onChange={(event) => setAuditType(event.target.value)}
-                className="ml-2 rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-800"
+                className="ml-2 rounded-control border border-border-strong bg-surface px-2 py-1 "
               >
                 <option value="">All types</option>
                 {AUDIT_TYPES.map((type) => (
@@ -745,7 +744,7 @@ export default function AdminDashboard() {
               <select
                 value={auditSeverity}
                 onChange={(event) => setAuditSeverity(event.target.value)}
-                className="ml-2 rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-800"
+                className="ml-2 rounded-control border border-border-strong bg-surface px-2 py-1 "
               >
                 <option value="">All severities</option>
                 <option value="info">info</option>
@@ -760,7 +759,7 @@ export default function AdminDashboard() {
                 value={auditUser}
                 onChange={(event) => setAuditUser(event.target.value)}
                 placeholder="user id"
-                className="ml-2 rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-800"
+                className="ml-2 rounded-control border border-border-strong bg-surface px-2 py-1 "
               />
             </label>
             <label>
@@ -768,7 +767,7 @@ export default function AdminDashboard() {
               <select
                 value={auditOutcome}
                 onChange={(event) => setAuditOutcome(event.target.value)}
-                className="ml-2 rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-800"
+                className="ml-2 rounded-control border border-border-strong bg-surface px-2 py-1 "
               >
                 <option value="">All outcomes</option>
                 <option value="success">success</option>
@@ -778,7 +777,7 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => void applyAuditFilters()}
-              className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+              className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:bg-accent-hover"
             >
               Apply filters
             </button>
@@ -790,7 +789,7 @@ export default function AdminDashboard() {
           ) : (
             <table className="mt-4 w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-zinc-800">
+                <tr className="border-b border-border">
                   <th className="py-2 pr-2 font-medium">When</th>
                   <th className="py-2 pr-2 font-medium">Type</th>
                   <th className="py-2 pr-2 font-medium">Severity</th>
@@ -802,7 +801,7 @@ export default function AdminDashboard() {
                 {auditEvents.map((event) => (
                   <tr
                     key={event.id}
-                    className="border-b border-zinc-100 dark:border-zinc-800"
+                    className="border-b border-border"
                   >
                     <td className="py-2 pr-2">
                       {formatTime(event.createdAt)}
@@ -836,7 +835,7 @@ export default function AdminDashboard() {
                   outcome: auditOutcome,
                 });
               }}
-              className="rounded-md border border-zinc-300 px-2 py-1 disabled:opacity-50 dark:border-zinc-700"
+              className="rounded-control border border-border-strong px-2 py-1 disabled:opacity-50 "
             >
               Previous
             </button>
@@ -855,13 +854,12 @@ export default function AdminDashboard() {
                   outcome: auditOutcome,
                 });
               }}
-              className="rounded-md border border-zinc-300 px-2 py-1 disabled:opacity-50 dark:border-zinc-700"
+              className="rounded-control border border-border-strong px-2 py-1 disabled:opacity-50 "
             >
               Next
             </button>
           </div>
         </Section>
-      </main>
-    </div>
+    </main>
   );
 }

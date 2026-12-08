@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { buildTableFillSteps } from "@/lib/visualization-steps";
-import { StepControls, useStepper } from "./step-controls";
+import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
  * DP table visualizer: a grid that fills one cell at a time, row by
@@ -32,7 +32,7 @@ export function DpVisualizer({ config }: { config: DpVisualizerConfig }) {
             <tr>
               <th className="p-1" />
               {(config.colLabels ?? config.finalTable[0].map((_, i) => String(i))).map((label) => (
-                <th key={label} className="p-1 text-xs font-semibold text-zinc-500">
+                <th key={label} className="p-1 text-xs font-semibold text-muted">
                   {label}
                 </th>
               ))}
@@ -41,7 +41,7 @@ export function DpVisualizer({ config }: { config: DpVisualizerConfig }) {
           <tbody>
             {config.finalTable.map((row, r) => (
               <tr key={r}>
-                <th className="p-1 pr-2 text-right text-xs font-semibold text-zinc-500">
+                <th className="p-1 pr-2 text-right text-xs font-semibold text-muted">
                   {(config.rowLabels ?? [])[r] ?? `row ${r}`}
                 </th>
                 {row.map((value, c) => {
@@ -53,13 +53,12 @@ export function DpVisualizer({ config }: { config: DpVisualizerConfig }) {
                   return (
                     <td
                       key={c}
-                      className={`h-11 w-14 border text-center text-base font-semibold ${
-                        isCurrent
-                          ? "border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100"
+                      className={`h-11 w-14 border text-center text-base font-semibold ${isCurrent
+                          ? "border-warning bg-warning-soft text-warning-soft-foreground"
                           : filled
-                            ? "border-zinc-300 bg-emerald-50 text-emerald-900 dark:border-zinc-700 dark:bg-emerald-950 dark:text-emerald-100"
-                            : "border-zinc-200 text-zinc-300 dark:border-zinc-800"
-                      }`}
+                            ? "border-success bg-success-soft text-success-soft-foreground"
+                            : "border-border text-faint"
+                        }`}
                     >
                       {filled ? value : "·"}
                     </td>
@@ -70,6 +69,12 @@ export function DpVisualizer({ config }: { config: DpVisualizerConfig }) {
           </tbody>
         </table>
       </div>
+      <VizLegend
+        items={[
+          { swatchClass: "bg-warning-soft", label: "Cell being filled" },
+          { swatchClass: "bg-success-soft", label: "Already filled" },
+        ]}
+      />
       <StepControls stepper={stepper} label={step.label} />
     </div>
   );

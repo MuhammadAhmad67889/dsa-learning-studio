@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Alert, Card, buttonClasses } from "./ui";
 
-/** Shared shell for the auth pages: one centered card, same look. */
+/** Shared shell for the auth pages: one centered card inside the
+ * global chrome, same look on every auth route. */
 export function AuthShell({
   title,
   intro,
@@ -12,22 +14,24 @@ export function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 py-12 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <main className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="mx-auto w-full max-w-md px-4 py-10 sm:py-14"
+    >
+      <Card className="p-6 sm:p-8">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         {intro ? (
-          <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-            {intro}
-          </p>
+          <p className="mt-2 text-sm leading-6 text-muted">{intro}</p>
         ) : null}
         <div className="mt-6">{children}</div>
-        <p className="mt-6 text-center text-sm text-zinc-500">
-          <Link className="underline underline-offset-2" href="/">
+        <p className="mt-6 text-center text-sm text-muted">
+          <Link className="font-medium hover:underline" href="/">
             Back to DSA Learning Studio
           </Link>
         </p>
-      </main>
-    </div>
+      </Card>
+    </main>
   );
 }
 
@@ -38,19 +42,12 @@ export function AuthMessage({
   kind: "error" | "success" | "info";
   text: string;
 }) {
-  const styles =
-    kind === "error"
-      ? "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
-      : kind === "success"
-        ? "border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200"
-        : "border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
   return (
-    <p
-      role={kind === "error" ? "alert" : "status"}
-      className={`rounded-md border px-3 py-2 text-sm leading-6 ${styles}`}
+    <Alert
+      tone={kind === "error" ? "danger" : kind === "success" ? "success" : "info"}
     >
       {text}
-    </p>
+    </Alert>
   );
 }
 
@@ -64,6 +61,9 @@ export function TextField({
   required,
   placeholder,
   inputMode,
+  error,
+  hint,
+  autoFocus,
 }: {
   id: string;
   label: string;
@@ -74,13 +74,17 @@ export function TextField({
   required?: boolean;
   placeholder?: string;
   inputMode?: "numeric" | "text" | "email";
+  /** Field-level validation message, announced with the field. */
+  error?: string;
+  hint?: string;
+  autoFocus?: boolean;
 }) {
+  const errorId = error ? `${id}-error` : undefined;
+  const hintId = hint ? `${id}-hint` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
   return (
     <div>
-      <label
-        htmlFor={id}
-        className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-      >
+      <label htmlFor={id} className="block text-sm font-medium">
         {label}
       </label>
       <input
@@ -93,8 +97,23 @@ export function TextField({
         required={required}
         placeholder={placeholder}
         inputMode={inputMode}
-        className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-500 focus:ring-1 focus:ring-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+        autoFocus={autoFocus}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={`mt-1 min-h-11 w-full rounded-control border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-faint ${
+          error ? "border-danger" : "border-border-strong"
+        }`}
       />
+      {hint ? (
+        <p id={hintId} className="mt-1 text-xs leading-5 text-muted">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={errorId} role="alert" className="mt-1 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -112,7 +131,8 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={busy}
-      className="w-full rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+      aria-busy={busy}
+      className={buttonClasses("primary", "w-full")}
     >
       {busy ? busyLabel : children}
     </button>

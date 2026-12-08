@@ -8,7 +8,7 @@ import {
   buildSlidingWindowSteps,
   buildTwoPointerSteps,
 } from "@/lib/visualization-steps";
-import { StepControls, useStepper } from "./step-controls";
+import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
  * Array visualizer: a row of boxes with highlighted indexes and named
@@ -55,19 +55,18 @@ export function ArrayVisualizer({ config }: { config: ArrayVisualizerConfig }) {
           return (
             <div key={index} className="flex w-12 flex-col items-center gap-1">
               <div
-                className={`flex h-12 w-12 items-center justify-center rounded-md border text-base font-semibold ${
-                  highlighted
-                    ? "border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100"
-                    : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900"
-                }`}
+                className={`flex h-12 w-12 items-center justify-center rounded-control border text-base font-semibold ${highlighted
+                    ? "border-warning bg-warning-soft text-warning-soft-foreground"
+                    : "border-border-strong bg-surface "
+                  }`}
               >
                 {value}
               </div>
-              <span className="text-xs text-zinc-500">{index}</span>
+              <span className="text-xs text-muted">{index}</span>
               {step.pointers
                 .filter((pointer) => pointer.index === index)
                 .map((pointer) => (
-                  <span key={pointer.label} className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  <span key={pointer.label} className="text-xs font-semibold text-foreground">
                     {pointer.label}
                   </span>
                 ))}
@@ -75,6 +74,13 @@ export function ArrayVisualizer({ config }: { config: ArrayVisualizerConfig }) {
           );
         })}
       </div>
+      <VizLegend
+        items={[
+          { swatchClass: "bg-warning-soft", label: "Active index" },
+          { swatchClass: "bg-surface", label: "Not active" },
+        ]}
+      />
+      <p className="mt-1 text-xs text-muted">Numbers under the boxes are array indices, starting at 0.</p>
       <StepControls stepper={stepper} label={step.label} />
     </div>
   );

@@ -6,7 +6,7 @@ import {
   buildLinkedListReverseSteps,
   buildLinkedListTraversalSteps,
 } from "@/lib/visualization-steps";
-import { StepControls, useStepper } from "./step-controls";
+import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
  * Linked list visualizer: nodes as boxes joined by arrows. Traverse
@@ -36,36 +36,35 @@ function NodeRow({
   if (values.length === 0) {
     return (
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{title}</p>
-        <p className="mt-1 text-sm text-zinc-500">Empty — no nodes.</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</p>
+        <p className="mt-1 text-sm text-muted">Empty — no nodes.</p>
       </div>
     );
   }
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{title}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</p>
       <div className="mt-1 flex flex-wrap items-center gap-1">
         {values.map((value, index) => (
           <span key={index} className="flex items-center gap-1">
             <span
-              className={`flex h-11 min-w-11 items-center justify-center rounded-md border px-2 text-base font-semibold ${
-                highlight.includes(index)
-                  ? "border-amber-500 bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100"
+              className={`flex h-11 min-w-11 items-center justify-center rounded-control border px-2 text-base font-semibold ${highlight.includes(index)
+                  ? "border-warning bg-warning-soft text-warning-soft-foreground"
                   : current === index
-                    ? "border-sky-500 bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100"
-                    : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900"
-              }`}
+                    ? "border-info bg-info-soft text-info-soft-foreground"
+                    : "border-border-strong bg-surface "
+                }`}
             >
               {value}
             </span>
             {index < values.length - 1 ? (
-              <span className="text-zinc-400" aria-hidden="true">→</span>
+              <span className="text-faint" aria-hidden="true">→</span>
             ) : loopBackIndex !== undefined ? (
-              <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              <span className="text-xs font-medium text-danger">
                 ↩ back to index {loopBackIndex}
               </span>
             ) : (
-              <span className="text-xs text-zinc-500">∅</span>
+              <span className="text-xs text-muted">∅</span>
             )}
           </span>
         ))}
@@ -104,6 +103,12 @@ export function LinkedListVisualizer({ config }: { config: LinkedListVisualizerC
           <NodeRow values={step.extra} highlight={[]} current={-1} title="Still to flip" />
         ) : null}
       </div>
+      <VizLegend
+        items={[
+          { swatchClass: "bg-warning-soft", label: "Highlighted node" },
+          { swatchClass: "bg-info-soft", label: "Current node" },
+        ]}
+      />
       <StepControls stepper={stepper} label={step.label} />
     </div>
   );

@@ -6,7 +6,7 @@ import {
   buildDfsSteps,
   type AdjacencyList,
 } from "@/lib/visualization-steps";
-import { StepControls, useStepper } from "./step-controls";
+import { StepControls, useStepper, VizLegend } from "./step-controls";
 
 /**
  * Graph visualizer: nodes on a circle, edges as lines, drawn with SVG.
@@ -65,7 +65,7 @@ export function GraphVisualizer({ config }: { config: GraphVisualizerConfig }) {
 
   return (
     <div>
-      <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
+      <div className="overflow-x-auto rounded-control border border-border">
         <svg width={width} height={height} role="img" aria-label={`Graph, ${config.mode.toUpperCase()} from ${config.start}`}>
           {config.edges.map(([from, to]) => {
             const a = positions.get(from)!;
@@ -78,7 +78,7 @@ export function GraphVisualizer({ config }: { config: GraphVisualizerConfig }) {
                 x2={b.x}
                 y2={b.y}
                 stroke="currentColor"
-                className="text-zinc-300 dark:text-zinc-700"
+                className="text-border-strong"
                 strokeWidth={2}
               />
             );
@@ -94,11 +94,11 @@ export function GraphVisualizer({ config }: { config: GraphVisualizerConfig }) {
                   cx={pos.x}
                   cy={pos.y}
                   r={isCurrent ? 24 : 20}
-                  fill={visited ? "#a7f3d0" : "#ffffff"}
-                  stroke={isCurrent ? "#b45309" : inFrontier ? "#f59e0b" : "#a1a1aa"}
+                  fill={visited ? "var(--success-soft)" : "var(--surface)"}
+                  stroke={isCurrent ? "var(--warning)" : inFrontier ? "var(--accent)" : "var(--border-strong)"}
                   strokeWidth={isCurrent || inFrontier ? 3 : 2}
                 />
-                <text x={pos.x} y={pos.y + 5} textAnchor="middle" fontSize={14} fontWeight={700} fill="#18181b">
+                <text x={pos.x} y={pos.y + 5} textAnchor="middle" fontSize={14} fontWeight={700} fill="var(--foreground)">
                   {node}
                 </text>
               </g>
@@ -106,10 +106,17 @@ export function GraphVisualizer({ config }: { config: GraphVisualizerConfig }) {
           })}
         </svg>
       </div>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="mt-2 text-sm text-muted">
         Visited: {step.visited.length > 0 ? step.visited.join(" → ") : "none yet"}
         {step.frontier.length > 0 ? ` · Waiting: ${step.frontier.join(", ")}` : ""}
       </p>
+      <VizLegend
+        items={[
+          { swatchClass: "bg-warning-soft", label: "Current node (larger ring)" },
+          { swatchClass: "bg-success-soft", label: "Visited" },
+          { swatchClass: "bg-accent-soft", label: "Waiting in frontier" },
+        ]}
+      />
       <StepControls stepper={stepper} label={step.label} />
     </div>
   );

@@ -2,7 +2,11 @@
 
 An interactive platform for learning data structures and algorithms: 8 modules,
 24 lessons, one coding problem and one five-question quiz per lesson, with
-step-through visualizations, per-user progress, and bookmarks.
+step-through visualizations, per-user progress, and bookmarks. A practice hub
+lists all 24 problems with topic and difficulty filters, and per-module
+cheatsheets collect the key patterns and complexity reference tables. The
+interface supports light and dark themes (saved per browser), keyboard
+operation, and reduced-motion preferences.
 
 **Live:** https://dsa-learning-studio-jet.vercel.app
 
@@ -21,8 +25,8 @@ log + admin security dashboard, 24 lessons with visualizations,
 24 problems with code execution, server-scored quizzes + achievements,
 the seven required security verification scenarios as automated tests,
 and the Phase 7 verification + deploy prep. Gates are green:
-`pnpm lint`, `pnpm typecheck`, `pnpm test` (365 tests, 36 files),
-`pnpm build` (13 pages + 39 API routes). See `ROADMAP.md` and
+`pnpm lint`, `pnpm typecheck`, `pnpm test` (380 tests, 37 files),
+`pnpm build` (17 pages + 39 API routes). See `ROADMAP.md` and
 `DEVELOPMENT_PROGRESS.md` for the per-phase record.
 
 The production deployment runs on Vercel with a free Neon Postgres
