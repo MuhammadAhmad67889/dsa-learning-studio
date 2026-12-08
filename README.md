@@ -4,6 +4,8 @@ An interactive platform for learning data structures and algorithms: 8 modules,
 24 lessons, one coding problem and one five-question quiz per lesson, with
 step-through visualizations, per-user progress, and bookmarks.
 
+**Live:** https://dsa-learning-studio-jet.vercel.app
+
 ## Stack
 
 - Next.js 16 + React 19 + TypeScript (strict) + Tailwind CSS v4
@@ -23,9 +25,10 @@ and the Phase 7 verification + deploy prep. Gates are green:
 `pnpm build` (13 pages + 39 API routes). See `ROADMAP.md` and
 `DEVELOPMENT_PROGRESS.md` for the per-phase record.
 
-The app has not run against a live database yet — the seed and the
-migrations have never been applied to a real Postgres. Deploying is
-the owner's step; see [Deploy](#deploy).
+The production deployment runs on Vercel with a free Neon Postgres
+database in Singapore. The initial migration and curriculum seed were
+applied during the first production build, and `/api/health` reports
+the database as up.
 
 ## Deploy
 
@@ -104,13 +107,12 @@ database.
   exhaustion, effect ReDoS) — build-time tooling only, not the
   runtime path. The fix is a deliberate Prisma upgrade, not done
   here. See `SECURITY.md`.
-- **Seed and migrations have never run against a live database.**
+- **Seed and migrations have run against the live database.**
   The seed data is asserted by `tests/content-audit.test.ts`
   (8 modules, 24 lessons, 24 problems, 24 quizzes, 120 questions,
-  120 test cases), and the migration SQL was generated from the
-  schema without a database, but `migrate deploy` + `db:seed` have
-  not yet been run against Neon. That is the first live step in
-  `DEPLOY.md`.
+  120 test cases). During the first production deployment,
+  `prisma migrate deploy` applied the initial migration and
+  `pnpm db:seed` seeded the curriculum in Neon.
 - **DB-backed pages render blank when the database is down.** The
   home page renders its outline from static data and works without
   a database, but `/lessons`, lesson pages and problem pages query

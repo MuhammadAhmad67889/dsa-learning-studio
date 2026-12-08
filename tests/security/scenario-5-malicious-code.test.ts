@@ -109,19 +109,20 @@ describe("Scenario 5 — malicious code cannot reach the app server or productio
     expect(result.stdout).not.toContain("next");
   });
 
-  it("outbound network to the cloud metadata address returns no metadata here", async () => {
-    // Honest scope: this fails in this environment because the
-    // metadata address is unreachable from the VM, NOT because the
-    // runner blocks the network — the next test proves the runner
-    // does not block outbound network at all. Do not read this test
-    // as proof that the metadata endpoint is safe to rely on.
+  it("outbound network to the cloud metadata address returns no instance metadata here", async () => {
+    // Honest scope: what this address returns depends on the host.
+    // It may be unreachable, or a cloud runner may return a generic
+    // error document for the AWS-style path. Either way, the response
+    // must not contain instance metadata. This is NOT proof that the
+    // runner blocks the network — the next test proves it does not.
     const result = await runJs(
       "fetch('http://169.254.169.254/latest/meta-data/', { signal: AbortSignal.timeout(400) })" +
-        ".then((r) => r.text()).then((t) => console.log('leaked:' + t))" +
+        ".then((r) => r.text()).then((t) => console.log('response:' + t))" +
         ".catch((e) => console.log('blocked:' + e.code));"
     );
-    expect(result.stdout).not.toContain("ami-");
-    expect(result.stdout).not.toContain("leaked:");
+    expect(result.stdout).not.toMatch(
+      /ami-|instance-id|local-hostname|security-credentials|computeMetadata/i
+    );
   });
 
   it("KNOWN GAP: outbound network to a local server is NOT blocked by the local runner", async () => {
