@@ -33,6 +33,9 @@ export function proxy(request: NextRequest): NextResponse {
   const csp = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",
+    // Guest sample runs execute in a blob Web Worker in the visitor's
+    // own browser; connect-src below still limits what it can reach.
+    "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",

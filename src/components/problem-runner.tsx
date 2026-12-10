@@ -14,6 +14,11 @@ import {
   normalizeEditorSettings,
   type EditorSettings,
 } from "@/lib/editor";
+import {
+  buildGuestWorkerSource,
+  summarizeGuestResults,
+  type GuestCaseOutcome,
+} from "@/lib/guest-run";
 import { CopyButton } from "@/components/copy-button";
 import type { ProblemDetail } from "@/lib/problems";
 import {
@@ -118,6 +123,7 @@ export function ProblemRunner({
   const edited = code !== starters[language];
   const [busy, setBusy] = useState<"run" | "submit" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<"danger" | "info">("danger");
   const [runResult, setRunResult] = useState<RunView | null>(null);
   const [submitResult, setSubmitResult] = useState<SubmitView | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionView[]>([]);
@@ -348,16 +354,73 @@ export function ProblemRunner({
     setMessage(null);
   }
 
+  // Guests run the sample tests in their own browser. Nothing is
+  // sent to the server, and hidden tests stay hidden.
+  function runGuestCase(source: string, input: string): Promise<GuestCaseOutcome> {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(
+        new Blob([source], { type: "text/javascript" })
+      );
+      const worker = new Worker(url);
+      const timeoutMs = Math.max(500, Math.min(5000, problem.timeLimitMs));
+      const timer = setTimeout(() => {
+        worker.terminate();
+        URL.revokeObjectURL(url);
+        resolve({ error: "Timed out. Check for an endless loop." });
+      }, timeoutMs);
+      worker.onmessage = (event: MessageEvent<GuestCaseOutcome>) => {
+        clearTimeout(timer);
+        worker.terminate();
+        URL.revokeObjectURL(url);
+        resolve(event.data);
+      };
+      worker.onerror = (event) => {
+        clearTimeout(timer);
+        worker.terminate();
+        URL.revokeObjectURL(url);
+        resolve({ error: event.message || "Your code could not run." });
+      };
+      worker.postMessage(input);
+    });
+  }
+
+  async function runGuestSamples(): Promise<boolean> {
+    if (language !== "javascript") {
+      setMessageTone("info");
+      setMessage(
+        "Guest runs work in JavaScript. Switch language, or sign in to run Python."
+      );
+      return false;
+    }
+    const startedAt = Date.now();
+    const source = buildGuestWorkerSource(code);
+    const outcomes: GuestCaseOutcome[] = [];
+    for (const testCase of problem.visibleTestCases) {
+      outcomes.push(await runGuestCase(source, testCase.input));
+    }
+    setRunResult({
+      ...summarizeGuestResults(problem.visibleTestCases, outcomes),
+      runtimeMs: Date.now() - startedAt,
+    });
+    return true;
+  }
+
   async function handleRun() {
     setBusy("run");
     setMessage(null);
     setSubmitResult(null);
+    if (!signedIn) {
+      await runGuestSamples();
+      setBusy(null);
+      return;
+    }
     const result = await apiRequest<{ run?: RunView }>(
       `/api/problems/${problem.slug}/run`,
       { method: "POST", body: { code, language } }
     );
     setBusy(null);
     if (!result.ok) {
+      setMessageTone("danger");
       setMessage(result.error ?? "The run failed. Please try again.");
       return;
     }
@@ -368,12 +431,26 @@ export function ProblemRunner({
     setBusy("submit");
     setMessage(null);
     setRunResult(null);
+    if (!signedIn) {
+      // Guests can check the samples, but an official submit needs
+      // an account so hidden tests and history stay on the server.
+      const ran = await runGuestSamples();
+      setBusy(null);
+      if (ran) {
+        setMessageTone("info");
+        setMessage(
+          "Sample tests checked in your browser. Sign in to submit against the hidden tests and save your progress."
+        );
+      }
+      return;
+    }
     const result = await apiRequest<{ submission?: SubmitView }>(
       `/api/problems/${problem.slug}/submit`,
       { method: "POST", body: { code, language } }
     );
     setBusy(null);
     if (!result.ok) {
+      setMessageTone("danger");
       setMessage(result.error ?? "The submission failed. Please try again.");
       return;
     }
@@ -416,25 +493,11 @@ export function ProblemRunner({
 
   return (
     <div className="space-y-6">
-      <Alert tone="warning" title="Demo-grade execution — not production isolation">
-        Your code runs on this server, not in a sandbox: each run gets at
-        most {Math.round(problem.timeLimitMs / 1000)} seconds, 64 KB of
-        output, and its working files are deleted afterwards. It has no
-        network isolation, so do not run code you do not trust here. That
-        is enough for learning, but it is not the isolation a production
-        platform needs — that is why the production path runs code on a
-        separate Judge0 server instead.
-      </Alert>
-
-      {!signedIn ? (
-        <Alert tone="info">
-          <Link className="font-medium underline underline-offset-2" href="/login">
-            Sign in
-          </Link>{" "}
-          to run code and keep a submission history. You can read the
-          problem and edit the starter code without an account.
-        </Alert>
-      ) : null}
+      <p className="text-sm text-muted">
+        {signedIn
+          ? "Code runs on this server with a time limit — demo-grade, not a sandbox. Don't run code you don't trust."
+          : "You can run the sample tests here as a guest. Sign in to submit and save your progress."}
+      </p>
 
       <div
         ref={splitRef}
@@ -653,7 +716,7 @@ export function ProblemRunner({
 
             {message ? (
               <div className="mt-4">
-                <Alert tone="danger">{message}</Alert>
+                <Alert tone={messageTone}>{message}</Alert>
               </div>
             ) : null}
 

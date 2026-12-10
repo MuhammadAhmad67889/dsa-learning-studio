@@ -103,7 +103,7 @@ export function PracticeExplorer({
         Showing {visible.length} of {problems.length} problems.
         {signedIn
           ? ` You have solved ${solvedCount} of ${problems.length}.`
-          : " Sign in to run code and track solved problems."}
+          : " You can run sample tests as a guest; sign in to save progress."}
       </p>
 
       {visible.length === 0 ? (
