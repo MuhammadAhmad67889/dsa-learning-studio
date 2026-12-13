@@ -77,7 +77,6 @@ the same way):
 | Variable | Value |
 | --- | --- |
 | `DATABASE_URL` | The pooled Neon connection string from step 3. |
-| `SESSION_SECRET` | A fresh random secret. Generate it with `openssl rand -hex 32` and paste the output. Never commit it, never share it. (Reserved secret — see the note in `.env.example`.) |
 | `APP_URL` | The Vercel URL of the deployed app, e.g. `https://dsa-learning-studio.vercel.app`. If Vercel gave the project a different URL, use that exact one. Set this after the first deploy if the URL is not known yet, then redeploy. |
 | `EXECUTION_PROVIDER` | Leave **unset**. Unset means the built-in local runner. Only set it to `judge0` after a Judge0 deployment exists (step 7). |
 | `JUDGE0_URL` / `JUDGE0_API_KEY` | Leave **unset** unless Judge0 is deployed (step 7). |
