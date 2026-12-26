@@ -5,11 +5,10 @@
 | Version | Supported |
 |---|---|
 | `main` (current development) | Yes — the only version receiving fixes |
-| Anything deployed earlier | No — there is no deployed release yet |
+| Anything deployed earlier | No — only the current live deployment |
 
-This project has not been deployed to production yet (deploy prep is
-Phase 7). Until a first release exists, "supported" means the code on
-`main`.
+The live site runs the current `main`. "Supported" means that
+deployment and the code on `main`.
 
 ## How to report a vulnerability
 
@@ -38,13 +37,15 @@ and `tests/security/`), but controls are not proof, and new issues can
 still exist. The documents under `docs/security/` name the known
 limitations as they stand.
 
-## Known limitations (2026-12-07)
+## Known limitations
 
-- **Demo-grade code execution.** The local runner is not production
-  isolation. Verified 2026-12-07: it does not block outbound network
-  (a `fetch()` to a local server succeeds), has no hard memory cap,
-  and Python has no permission-model sandbox. Judge0 is the production
-  path and is not deployed yet.
+- **Demo-grade code execution, admin-only.** The local runner is not
+  production isolation. Verified 2026-12-07: it does not block
+  outbound network (a `fetch()` to a local server succeeds), has no
+  hard memory cap, and Python has no permission-model sandbox.
+  Because of that, server-side execution is restricted to admin
+  accounts; everyone else runs the JavaScript sample tests in their
+  own browser. Judge0 is the production path and is not deployed yet.
 - **Email delivery does not exist yet.** Verification and password
   reset codes are generated but no email is sent, so those flows
   cannot complete for a real user until an email provider is
