@@ -9,7 +9,7 @@ import {
 } from "./problems";
 import { NotFoundError } from "./lessons";
 import { TokenBucketRateLimiter } from "./rate-limit";
-import { requireRole } from "./rbac";
+import { can, ForbiddenError, requireRole } from "./rbac";
 import { getSessionFromCookie, requireAuth } from "./session";
 
 /**
@@ -40,6 +40,26 @@ async function signedInStudent(
   return found.user;
 }
 
+/**
+ * Server-side execution is admin-only until the runner is properly
+ * isolated. A regular account gets a plain 403 before any code is
+ * validated or handed to the execution provider; the browser sample
+ * run stays available to everyone.
+ */
+async function serverExecutionUser(
+  db: ProblemApiDb,
+  cookieHeader: string | null
+): Promise<{ id: string; role: string }> {
+  const found = await requireAuth(db, cookieHeader);
+  if (!can(found.user, "code.execute.server")) {
+    throw new ForbiddenError(
+      "Running code on the server is limited to admin accounts for now. " +
+        "You can run the JavaScript sample tests in your browser instead."
+    );
+  }
+  return found.user;
+}
+
 /** GET /api/problems/[slug] — problem detail. Public to read, like a
  * lesson; the response never contains hidden test cases. */
 export async function getProblemApi(
@@ -65,7 +85,7 @@ export interface ProblemApiOptions {
 }
 
 /** POST /api/problems/[slug]/run — trial run against visible cases only.
- * Signed-in only; no submission row is created. */
+ * Admin only (see serverExecutionUser); no submission row is created. */
 export async function runProblemApi(
   db: ProblemApiDb,
   cookieHeader: string | null,
@@ -73,7 +93,7 @@ export async function runProblemApi(
   body: ProblemRunBody,
   options: ProblemApiOptions = {}
 ): Promise<ApiResult> {
-  const user = await signedInStudent(db, cookieHeader);
+  const user = await serverExecutionUser(db, cookieHeader);
   const input = validateSubmissionInput(body.code, body.language);
   const provider = options.provider ?? getExecutionProvider();
   const result = await runVisibleTests(
@@ -89,7 +109,8 @@ export async function runProblemApi(
 }
 
 /** POST /api/problems/[slug]/submit — full run against all cases, with a
- * submission row. Signed-in only. Hidden cases are masked in the reply. */
+ * submission row. Admin only (see serverExecutionUser). Hidden cases are
+ * masked in the reply. */
 export async function submitProblemApi(
   db: ProblemApiDb,
   cookieHeader: string | null,
@@ -97,7 +118,7 @@ export async function submitProblemApi(
   body: ProblemRunBody,
   options: ProblemApiOptions = {}
 ): Promise<ApiResult> {
-  const user = await signedInStudent(db, cookieHeader);
+  const user = await serverExecutionUser(db, cookieHeader);
   const input = validateSubmissionInput(body.code, body.language);
   // The service works by problem id, so resolve the slug first; a
   // missing problem is a 404 before any code runs.

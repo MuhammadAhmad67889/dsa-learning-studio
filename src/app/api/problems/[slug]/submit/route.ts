@@ -5,8 +5,9 @@ import { problemApiDb } from "@/lib/session-store";
 
 /**
  * POST /api/problems/[slug]/submit — runs the code against every test
- * case (visible and hidden) and records a submission. Signed-in only
- * (STUDENT and up). The response masks hidden cases to pass/fail only:
+ * case (visible and hidden) and records a submission. Admin only,
+ * because the server runner is not isolated yet. The response masks
+ * hidden cases to pass/fail only:
  * their inputs and expected outputs never reach the client.
  */
 export async function POST(

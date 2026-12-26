@@ -18,6 +18,7 @@ import { AuthError } from "./session";
  * | audit.read                 | no    | no      | no         | yes   |
  * | admin.dashboard            | no    | no      | no         | yes   |
  * | settings.manage            | no    | no      | no         | yes   |
+ * | code.execute.server        | no    | no      | no         | yes   |
  *
  * Roles also form a hierarchy (ADMIN > INSTRUCTOR > STUDENT > GUEST) for
  * the few checks that are about seniority rather than one permission.
@@ -56,6 +57,10 @@ export const PERMISSIONS = {
   "audit.read": ["ADMIN"],
   "admin.dashboard": ["ADMIN"],
   "settings.manage": ["ADMIN"],
+  // The server runner is not isolated yet (no network block, no hard
+  // memory cap), so only admins may run code on the server. Everyone
+  // else runs the JavaScript sample tests in their own browser.
+  "code.execute.server": ["ADMIN"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

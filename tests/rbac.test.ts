@@ -27,6 +27,7 @@ const EXPECTED: Record<Permission, Role[]> = {
   "audit.read": ["ADMIN"],
   "admin.dashboard": ["ADMIN"],
   "settings.manage": ["ADMIN"],
+  "code.execute.server": ["ADMIN"],
 };
 
 function userFor(role: Role) {
@@ -49,6 +50,7 @@ describe("permission matrix: every permission × every role", () => {
     expect(can(null, "lessons.read")).toBe(true);
     expect(can(null, "submissions.read.own")).toBe(false);
     expect(can(null, "admin.dashboard")).toBe(false);
+    expect(can(null, "code.execute.server")).toBe(false);
     expect(can(undefined, "lessons.read")).toBe(true);
   });
 });

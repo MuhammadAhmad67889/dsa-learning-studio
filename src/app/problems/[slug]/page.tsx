@@ -6,6 +6,7 @@ import { NotFoundError } from "@/lib/lessons";
 import { getSessionFromCookie, SESSION_COOKIE_NAME } from "@/lib/session";
 import { problemsDb, sessionDb } from "@/lib/session-store";
 import { ProblemRunner } from "@/components/problem-runner";
+import { can } from "@/lib/rbac";
 import { Alert, PageContainer } from "@/components/ui";
 
 // Reading cookies() below makes this page render per request; `instant
@@ -15,8 +16,10 @@ export const instant = false;
 
 /**
  * /problems/[slug] — the coding workspace for one problem. The problem
- * statement is public to read; running or submitting code needs a
- * signed-in account, and the API answers a guest with a 401. If the
+ * statement is public to read. Server-side execution is admin-only
+ * until the runner is isolated; everyone else runs the JavaScript
+ * sample tests in their browser. The API still enforces this itself —
+ * the flag below only shapes what the page offers. If the
  * database is down, the statement is served from the static
  * curriculum and running code will report the failure honestly.
  */
@@ -29,6 +32,7 @@ export default async function ProblemPage({
 
   let problem: ProblemDetail | null = null;
   let signedIn = false;
+  let canRunOnServer = false;
   let databaseDown = false;
   try {
     problem = await getProblemBySlug(problemsDb, slug);
@@ -37,6 +41,7 @@ export default async function ProblemPage({
     const cookieHeader = token ? `${SESSION_COOKIE_NAME}=${token}` : null;
     const found = await getSessionFromCookie(sessionDb, cookieHeader);
     signedIn = found !== null;
+    canRunOnServer = found !== null && can(found.user, "code.execute.server");
   } catch (error) {
     if (error instanceof NotFoundError) {
       notFound();
@@ -63,7 +68,11 @@ export default async function ProblemPage({
           </Alert>
         </div>
       ) : null}
-      <ProblemRunner problem={problem} signedIn={signedIn} />
+      <ProblemRunner
+        problem={problem}
+        signedIn={signedIn}
+        canRunOnServer={canRunOnServer}
+      />
     </PageContainer>
   );
 }

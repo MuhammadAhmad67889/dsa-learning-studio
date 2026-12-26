@@ -98,8 +98,8 @@ describe("problem API", () => {
     ).rejects.toMatchObject({ status: 401 });
   });
 
-  it("lets a student run code against the visible cases", async () => {
-    const { db, cookie } = await signedInDb();
+  it("lets an admin run code against the visible cases", async () => {
+    const { db, cookie } = await signedInDb("ADMIN", "admin@example.com");
     const result = await runProblemApi(
       db.asProblemApiDb(),
       cookie,
@@ -118,7 +118,7 @@ describe("problem API", () => {
   });
 
   it("masks hidden cases in the submit response", async () => {
-    const { db, cookie } = await signedInDb();
+    const { db, cookie } = await signedInDb("ADMIN", "admin@example.com");
     const result = await submitProblemApi(
       db.asProblemApiDb(),
       cookie,
@@ -144,7 +144,7 @@ describe("problem API", () => {
   });
 
   it("rejects code over the size cap (400)", async () => {
-    const { db, cookie } = await signedInDb();
+    const { db, cookie } = await signedInDb("ADMIN", "admin@example.com");
     await expect(
       submitProblemApi(db.asProblemApiDb(), cookie, SLUG, {
         code: "x".repeat(33 * 1024),
@@ -154,12 +154,12 @@ describe("problem API", () => {
   });
 
   it("lists only the caller's own submissions", async () => {
-    const { db, cookie } = await signedInDb();
+    const { db, cookie } = await signedInDb("ADMIN", "admin@example.com");
     const otherUser = await db.user.create({
       data: {
         email: "second@example.com",
         passwordHash: "hash",
-        role: "STUDENT",
+        role: "ADMIN",
         emailVerified: true,
       },
     });
@@ -198,8 +198,8 @@ describe("problem API", () => {
     expect(submissions).toHaveLength(1);
   });
 
-  it("lets an instructor read another student's submissions, but not a student", async () => {
-    const student = await signedInDb("STUDENT", "student@example.com");
+  it("lets an instructor read another user's submissions, but not a student", async () => {
+    const student = await signedInDb("ADMIN", "admin@example.com");
     const db = student.db;
     const instructorUser = await db.user.create({
       data: {
@@ -261,6 +261,75 @@ describe("problem API", () => {
         userId: student.userId,
       })
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("refuses a fresh student account running or submitting on the server (403)", async () => {
+    // Public registration creates STUDENT accounts, so this is the
+    // stranger case: no server execution, and the provider is never
+    // handed the code.
+    const { db, cookie } = await signedInDb("STUDENT", "new@example.com");
+    let providerCalls = 0;
+    const provider: ExecutionProvider = {
+      name: "counting-mock",
+      run: async () => {
+        providerCalls += 1;
+        return {
+          stdout: "",
+          stderr: "",
+          exitCode: 0,
+          timedOut: false,
+          killed: false,
+          runtimeMs: 1,
+        };
+      },
+    };
+    await expect(
+      runProblemApi(
+        db.asProblemApiDb(),
+        cookie,
+        SLUG,
+        { code: CORRECT_JS, language: "javascript" },
+        { provider }
+      )
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      submitProblemApi(
+        db.asProblemApiDb(),
+        cookie,
+        SLUG,
+        { code: CORRECT_JS, language: "javascript" },
+        { provider }
+      )
+    ).rejects.toMatchObject({ status: 403 });
+    expect(providerCalls).toBe(0);
+    expect(db.submissions).toHaveLength(0);
+  });
+
+  it("refuses an instructor running code on the server (403)", async () => {
+    const { db, cookie } = await signedInDb(
+      "INSTRUCTOR",
+      "teacher@example.com"
+    );
+    await expect(
+      runProblemApi(db.asProblemApiDb(), cookie, SLUG, {
+        code: CORRECT_JS,
+        language: "javascript",
+      })
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      submitProblemApi(db.asProblemApiDb(), cookie, SLUG, {
+        code: CORRECT_JS,
+        language: "javascript",
+      })
+    ).rejects.toMatchObject({ status: 403 });
+    expect(db.submissions).toHaveLength(0);
+  });
+
+  it("still lets a student read their own (empty) submission list", async () => {
+    const { db, cookie } = await signedInDb("STUDENT", "new@example.com");
+    const own = await listSubmissionsApi(db.asProblemApiDb(), cookie, SLUG, {});
+    expect(own.status).toBe(200);
+    expect(own.body.submissions).toHaveLength(0);
   });
 
   it("refuses a guest listing submissions (401)", async () => {

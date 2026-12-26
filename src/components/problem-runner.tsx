@@ -31,10 +31,14 @@ import {
 
 /**
  * The coding workspace: problem statement beside the editor on wide
- * screens (drag or arrow-key the divider), stacked on mobile. Run
- * checks the visible tests; Submit checks all tests and records the
- * submission. Drafts are kept in this browser only, per problem and
- * language, and Reset always returns to the starter code.
+ * screens (drag or arrow-key the divider), stacked on mobile.
+ *
+ * Server-side execution is admin-only until the runner is isolated,
+ * so for everyone else Run checks the JavaScript sample tests in a
+ * browser Web Worker and nothing is recorded. Admins also get Submit,
+ * which checks all tests on the server and records the submission.
+ * Drafts are kept in this browser only, per problem and language, and
+ * Reset always returns to the starter code.
  */
 
 interface CaseResultView {
@@ -105,9 +109,11 @@ function draftKey(slug: string, language: string): string {
 export function ProblemRunner({
   problem,
   signedIn,
+  canRunOnServer,
 }: {
   problem: ProblemDetail;
   signedIn: boolean;
+  canRunOnServer: boolean;
 }) {
   const starters: Record<string, string> = {
     javascript: problem.starterCode,
@@ -354,8 +360,9 @@ export function ProblemRunner({
     setMessage(null);
   }
 
-  // Guests run the sample tests in their own browser. Nothing is
-  // sent to the server, and hidden tests stay hidden.
+  // Anyone who may not run code on the server runs the sample tests
+  // in their own browser. Nothing is sent to the server, and hidden
+  // tests stay hidden.
   function runGuestCase(source: string, input: string): Promise<GuestCaseOutcome> {
     return new Promise((resolve) => {
       const url = URL.createObjectURL(
@@ -388,7 +395,7 @@ export function ProblemRunner({
     if (language !== "javascript") {
       setMessageTone("info");
       setMessage(
-        "Guest runs work in JavaScript. Switch language, or sign in to run Python."
+        "Browser runs work in JavaScript. Python needs server execution, which is limited to admin accounts for now."
       );
       return false;
     }
@@ -409,7 +416,7 @@ export function ProblemRunner({
     setBusy("run");
     setMessage(null);
     setSubmitResult(null);
-    if (!signedIn) {
+    if (!canRunOnServer) {
       await runGuestSamples();
       setBusy(null);
       return;
@@ -431,15 +438,15 @@ export function ProblemRunner({
     setBusy("submit");
     setMessage(null);
     setRunResult(null);
-    if (!signedIn) {
-      // Guests can check the samples, but an official submit needs
-      // an account so hidden tests and history stay on the server.
+    if (!canRunOnServer) {
+      // No recorded submit for regular accounts while server execution
+      // is admin-only: check the samples locally and say so plainly.
       const ran = await runGuestSamples();
       setBusy(null);
       if (ran) {
         setMessageTone("info");
         setMessage(
-          "Sample tests checked in your browser. Sign in to submit against the hidden tests and save your progress."
+          "Sample tests checked in your browser. Hidden-test submits are limited to admin accounts for now, so this was not recorded."
         );
       }
       return;
@@ -494,9 +501,9 @@ export function ProblemRunner({
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted">
-        {signedIn
-          ? "Code runs on this server with a time limit — demo-grade, not a sandbox. Don't run code you don't trust."
-          : "You can run the sample tests here as a guest. Sign in to submit and save your progress."}
+        {canRunOnServer
+          ? "Admin account: code runs on this server with a time limit — demo-grade, not a sandbox. Don't run code you don't trust."
+          : "Server code execution is limited to admin accounts for now, because the runner is not isolated yet. You can run the JavaScript sample tests in your browser; hidden tests and recorded submits are not available to regular accounts."}
       </p>
 
       <div
@@ -543,8 +550,9 @@ export function ProblemRunner({
               ))}
             </ul>
             <p className="mt-4 text-sm leading-6 text-muted">
-              Run checks these sample tests. Submit also checks hidden
-              tests, whose inputs stay on the server.
+              {canRunOnServer
+                ? "Run checks these sample tests. Submit also checks hidden tests, whose inputs stay on the server."
+                : "Run checks these sample tests in your browser. Hidden tests are not checked, and the result is not recorded as a submission."}
             </p>
             <p className="mt-5 text-sm">
               <Link
@@ -678,16 +686,22 @@ export function ProblemRunner({
                 disabled={busy !== null}
                 className={buttonClasses("secondary")}
               >
-                {busy === "run" ? "Running…" : "Run sample tests"}
+                {busy === "run"
+                  ? "Running…"
+                  : canRunOnServer
+                    ? "Run sample tests"
+                    : "Run sample tests in browser"}
               </button>
-              <button
-                type="button"
-                onClick={() => void handleSubmit()}
-                disabled={busy !== null}
-                className={buttonClasses("primary")}
-              >
-                {busy === "submit" ? "Submitting…" : "Submit (all tests)"}
-              </button>
+              {canRunOnServer ? (
+                <button
+                  type="button"
+                  onClick={() => void handleSubmit()}
+                  disabled={busy !== null}
+                  className={buttonClasses("primary")}
+                >
+                  {busy === "submit" ? "Submitting…" : "Submit (all tests)"}
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={handleResetCode}
@@ -733,7 +747,9 @@ export function ProblemRunner({
                     passed · {latest.runtimeMs} ms total
                     {submitResult
                       ? " · Hidden test cases show pass or fail only — their inputs and expected outputs stay on the server."
-                      : " · Sample tests only. Submit to check the hidden ones."}
+                      : canRunOnServer
+                        ? " · Sample tests only. Submit to check the hidden ones."
+                        : " · Sample tests only, checked in your browser. Hidden tests were not checked and nothing was recorded."}
                   </p>
                   {latest.passedCount === latest.totalCount ? (
                     <div className="mt-3">
@@ -802,7 +818,9 @@ export function ProblemRunner({
                 </p>
               ) : submissions.length === 0 ? (
                 <p className="mt-2 text-sm leading-6 text-muted">
-                  No submissions yet. Your first submit will appear here.
+                  {canRunOnServer
+                    ? "No submissions yet. Your first submit will appear here."
+                    : "No submissions yet. Recorded submits are limited to admin accounts for now, so browser sample runs do not appear here."}
                 </p>
               ) : (
                 <ul className="mt-3 space-y-2">

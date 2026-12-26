@@ -50,7 +50,7 @@ export default async function PracticePage() {
       <PageHeader
         eyebrow="Practice"
         title="Coding practice"
-        description="One problem for every lesson — 24 in total. Filter by topic or difficulty, run the sample tests first, then submit against the full set."
+        description="One problem for every lesson — 24 in total. Filter by topic or difficulty and run the JavaScript sample tests in your browser. Server-side submits are limited to admin accounts for now."
       />
       {databaseDown ? (
         <div className="mt-6">

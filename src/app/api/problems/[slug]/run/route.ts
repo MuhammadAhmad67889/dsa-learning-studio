@@ -5,7 +5,8 @@ import { problemApiDb } from "@/lib/session-store";
 
 /**
  * POST /api/problems/[slug]/run — trial run against the visible test
- * cases only. Signed-in only (STUDENT and up); no submission row is
+ * cases only. Admin only, because the server runner is not isolated
+ * yet; regular accounts run samples in the browser. No submission row is
  * created, so trying out an idea costs nothing on the record. CSRF and
  * the generic API rate limit run in the proxy.
  */
